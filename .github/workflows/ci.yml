@@ -5,12 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
 
-# rust/Cargo.toml patches vynkor-wire to ../../vynkor-wire, so both repos are
-# checked out side by side, same as a local dev tree.
 jobs:
   rust:
     name: Rust core
@@ -19,10 +18,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: vynkor-client-android
-      - uses: actions/checkout@v4
-        with:
-          repository: vynkor-core/vynkor-wire
-          path: vynkor-wire
 
       - name: Install stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -59,10 +54,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: vynkor-client-android
-      - uses: actions/checkout@v4
-        with:
-          repository: vynkor-core/vynkor-wire
-          path: vynkor-wire
 
       - uses: actions/setup-java@v4
         with:
