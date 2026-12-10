@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Vynkor" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Shared by the light and night Theme.Vynkor; colors resolve per
+         configuration via values/colors.xml and values-night/colors.xml. -->
+    <style name="Base.Theme.Vynkor" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:statusBarColor">@color/surface</item>
-        <item name="android:windowLightStatusBar">true</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
@@ -11,11 +12,15 @@
         <item name="colorOnSecondary">@color/on_secondary</item>
         <item name="colorSecondaryContainer">@color/secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+        <item name="colorTertiary">@color/tertiary</item>
+        <item name="colorOnTertiary">@color/on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/on_tertiary_container</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/on_surface</item>
         <item name="colorSurfaceVariant">@color/surface_variant</item>
         <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
-        <item name="colorSurfaceContainerLowest">@color/surface</item>
+        <item name="colorSurfaceContainerLowest">@color/surface_container_lowest</item>
         <item name="colorSurfaceContainerLow">@color/surface_container_low</item>
         <item name="colorSurfaceContainer">@color/surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/surface_container_high</item>
@@ -26,10 +31,52 @@
         <item name="colorOnError">@color/on_error</item>
         <item name="colorErrorContainer">@color/error_container</item>
         <item name="colorOnErrorContainer">@color/on_error_container</item>
+        <item name="floatingActionButtonStyle">@style/Widget.Vynkor.FloatingActionButton</item>
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.Vynkor.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Vynkor.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.Vynkor.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Vynkor.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Vynkor.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Vynkor.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Vynkor.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Vynkor.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Vynkor.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Vynkor.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Vynkor.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Vynkor.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Vynkor.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Vynkor.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Vynkor.LabelSmall</item>
+    </style>
+
+    <style name="Theme.Vynkor" parent="Base.Theme.Vynkor">
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <!-- Accent overlays (Appearance -> Accent); only primary/secondary and
          their containers change, surfaces stay put. -->
+    <style name="Theme.Vynkor.AccentWallpaper" parent="">
+        <item name="colorPrimary">@color/wallpaper_primary</item>
+        <item name="colorOnPrimary">@color/wallpaper_on_primary</item>
+        <item name="colorPrimaryContainer">@color/wallpaper_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/wallpaper_on_primary_container</item>
+        <item name="colorSecondary">@color/wallpaper_secondary</item>
+        <item name="colorOnSecondary">@color/wallpaper_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/wallpaper_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/wallpaper_on_secondary_container</item>
+    </style>
+
+    <style name="Theme.Vynkor.AccentBlue">
+        <item name="colorPrimary">@color/acc_blue_primary</item>
+        <item name="colorOnPrimary">@color/acc_blue_on_primary</item>
+        <item name="colorPrimaryContainer">@color/acc_blue_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/acc_blue_on_primary_container</item>
+        <item name="colorSecondary">@color/acc_blue_secondary</item>
+        <item name="colorOnSecondary">@color/acc_blue_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/acc_blue_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/acc_blue_on_secondary_container</item>
+    </style>
+
     <style name="Theme.Vynkor.AccentGreen">
         <item name="colorPrimary">@color/acc_green_primary</item>
         <item name="colorSecondary">@color/acc_green_primary</item>

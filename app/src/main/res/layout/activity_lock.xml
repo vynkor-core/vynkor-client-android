@@ -6,22 +6,24 @@
     android:background="?attr/colorSurface"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="32dp">
+    android:paddingHorizontal="@dimen/screen_gutter"
+    android:paddingVertical="24dp">
 
     <ImageView
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:contentDescription="@null"
+        android:background="@drawable/brand_tile"
+        android:padding="16dp"
         android:src="@drawable/ic_stat_vynkor"
-        app:tint="?attr/colorPrimary" />
+        app:tint="?attr/colorOnPrimaryContainer" />
 
     <TextView
+        style="@style/VynkorScreenHeading"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="@string/biometric_unlock_title"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall"
-        android:textStyle="bold" />
+        android:text="@string/biometric_unlock_title" />
 
     <TextView
         android:layout_width="wrap_content"
@@ -34,7 +36,7 @@
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/pinLayout"
-        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        style="@style/VynkorFormField"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"

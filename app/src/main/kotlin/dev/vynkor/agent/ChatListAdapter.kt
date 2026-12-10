@@ -20,7 +20,7 @@ import dev.vynkor.agent.databinding.ItemDayHeaderBinding
  * search text changes; [Chat] is immutable (R-33), so structural equality is
  * a safe content signal.
  */
-data class ChatRow(val chat: Chat, val query: String?)
+data class ChatRow(val chat: Chat, val query: String?, val selected: Boolean = false)
 
 /** Drawer list item: either a day header (DeepSeek-style grouping) or a chat. */
 sealed class DrawerItem {
@@ -84,18 +84,16 @@ class ChatListAdapter(
     private val onLongPress: (Chat) -> Unit,
 ) : ListAdapter<DrawerItem, RecyclerView.ViewHolder>(DIFF) {
 
-    private var query: String? = null
     private var contextRef: Context? = null
 
-    fun submit(list: List<Chat>, query: String? = null) {
-        this.query = query
-        submitList(buildList(list))
+    fun submit(list: List<Chat>, query: String? = null, selectedId: String? = null) {
+        val rows = list.map { ChatRow(it, query, it.id == selectedId) }
+        submitList(buildList(rows, query))
     }
 
-    private fun buildList(chats: List<Chat>): List<DrawerItem> {
-        val ctx = contextRef ?: return chats.map { DrawerItem.ChatEntry(ChatRow(it, query)) }
-        val rows = chats.map { ChatRow(it, query) }
-        if (query?.isNotBlank() == true) return rows.map { DrawerItem.ChatEntry(it) }
+    private fun buildList(rows: List<ChatRow>, query: String?): List<DrawerItem> {
+        val ctx = contextRef
+        if (ctx == null || !query.isNullOrBlank()) return rows.map { DrawerItem.ChatEntry(it) }
         val fmt = java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault())
         return DrawerItem.build(rows) { ts ->
             when (DrawerItem.bucketDay(ts)) {
@@ -154,6 +152,13 @@ class ChatListAdapter(
 
         fun bind(row: ChatRow) {
             val chat = row.chat
+            val background = if (row.selected) {
+                com.google.android.material.R.attr.colorPrimaryContainer
+            } else {
+                com.google.android.material.R.attr.colorSurfaceContainerLow
+            }
+            binding.root.setCardBackgroundColor(MaterialColors.getColor(binding.root, background))
+            binding.root.isSelected = row.selected
             val q = row.query?.trim()?.takeIf { it.isNotEmpty() }
             binding.chatTitle.text =
                 highlighted(
@@ -167,6 +172,8 @@ class ChatListAdapter(
                 } else {
                     snippet(chat, q)?.let { highlighted(it, q, highlightColor) } ?: ""
                 }
+            binding.chatPreview.visibility =
+                if (binding.chatPreview.text.isNotBlank()) android.view.View.VISIBLE else android.view.View.GONE
             itemView.setOnClickListener { onOpen(chat, firstMatchId(row)) }
             itemView.setOnLongClickListener {
                 onLongPress(chat)

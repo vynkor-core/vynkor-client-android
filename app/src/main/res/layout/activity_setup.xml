@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/wizardFlipper"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface">
 
     <!-- Step 0: welcome -->
     <ScrollView
@@ -16,22 +17,25 @@
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingHorizontal="@dimen/screen_gutter"
+            android:paddingVertical="24dp">
 
             <ImageView
                 android:layout_width="72dp"
                 android:layout_height="72dp"
                 android:layout_marginTop="48dp"
                 android:contentDescription="@null"
+                android:background="@drawable/brand_tile"
+                android:padding="16dp"
                 android:src="@drawable/ic_stat_vynkor"
-                app:tint="?attr/colorPrimary" />
+                app:tint="?attr/colorOnPrimaryContainer" />
 
             <TextView
+                style="@style/VynkorScreenHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="@string/welcome_title"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                android:text="@string/welcome_title" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -39,7 +43,7 @@
                 android:layout_marginTop="12dp"
                 android:text="@string/setup_welcome_body"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
             <Space
                 android:layout_width="match_parent"
@@ -82,16 +86,17 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingHorizontal="@dimen/screen_gutter"
+            android:paddingVertical="24dp">
 
             <TextView
+                style="@style/VynkorScreenHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/profile_title"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                android:text="@string/profile_title" />
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -105,7 +110,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -119,7 +124,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -133,7 +138,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -147,7 +152,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -161,7 +166,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/VynkorFormField"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -201,13 +206,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingHorizontal="@dimen/screen_gutter"
+            android:paddingVertical="24dp">
 
             <TextView
+                style="@style/VynkorScreenHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/setup_perms_title"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                android:text="@string/setup_perms_title" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -215,7 +221,7 @@
                 android:layout_marginTop="8dp"
                 android:text="@string/setup_perms_hint"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
             <LinearLayout
                 android:id="@+id/permsRows"
@@ -241,7 +247,8 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingHorizontal="@dimen/screen_gutter"
+        android:paddingVertical="24dp">
 
         <ProgressBar
             android:id="@+id/connectProgress"
@@ -266,11 +273,11 @@
             android:visibility="gone">
 
             <TextView
+                style="@style/VynkorScreenHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="@string/setup_done_title"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                android:text="@string/setup_done_title" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -279,7 +286,7 @@
                 android:gravity="center"
                 android:text="@string/setup_done_body"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/connectOpen"
