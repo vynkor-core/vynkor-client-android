@@ -44,6 +44,8 @@ class HomeActivity : AppCompatActivity() {
                     .putExtra(ChatActivity.EXTRA_AUTO_ACTION, ChatActivity.AUTO_VOICE))
             }
         }
+        binding.suggestToday.setOnClickListener { openSuggestion(R.string.home_suggest_today) }
+        binding.suggestMail.setOnClickListener { openSuggestion(R.string.home_suggest_mail) }
         binding.hostCard.setOnClickListener { openHosts() }
         binding.hostAction.setOnClickListener {
             if (!AppLock.unlocked) return@setOnClickListener
@@ -99,11 +101,23 @@ class HomeActivity : AppCompatActivity() {
         binding.homeVoiceSection.layoutParams = LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f,
         )
-        binding.hostCard.layoutParams = LinearLayout.LayoutParams(
+        binding.homeTodaySection.layoutParams = LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f,
         ).apply {
             marginStart = resources.getDimensionPixelSize(R.dimen.home_column_gap)
         }
+    }
+
+    /** Suggestion chips prefill a new chat; the user still presses send. */
+    private fun openSuggestion(prompt: Int) {
+        if (!AppLock.unlocked) return
+        if (ProfileStore.active(this) == null) {
+            openHosts()
+            return
+        }
+        startActivity(Intent(this, ChatActivity::class.java)
+            .putExtra(ChatActivity.EXTRA_NEW_CHAT, true)
+            .putExtra(ChatActivity.EXTRA_PROMPT, getString(prompt)))
     }
 
     private fun openHosts() {
@@ -147,6 +161,7 @@ class HomeActivity : AppCompatActivity() {
         binding.hostDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, statusColor))
         val voiceLabel = if (profile == null) R.string.home_link_host else R.string.home_voice
         binding.voice.contentDescription = getString(voiceLabel)
-        binding.voiceLabel.setText(voiceLabel)
+        binding.voice.connected = profile != null && status is HostStatus.Connected
+        binding.voiceLabel.setText(if (profile == null) R.string.home_subtitle_no_host else R.string.home_subtitle)
     }
 }

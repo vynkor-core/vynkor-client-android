@@ -381,6 +381,11 @@
     <string name="perm_call_title">Phone calls</string>
     <string name="perm_call_subtitle">host may dial only after you approve each call</string>
     <string name="home_greeting">Good day</string>
+    <string name="home_subtitle">Tap the button and speak</string>
+    <string name="home_subtitle_no_host">Connect a host to start talking</string>
+    <string name="home_today">Today</string>
+    <string name="home_suggest_today">What\'s on today?</string>
+    <string name="home_suggest_mail">Any important emails?</string>
     <string name="home_tab">Home</string>
     <string name="home_chats">Chats</string>
     <string name="home_voice">Speak to Vynkor</string>

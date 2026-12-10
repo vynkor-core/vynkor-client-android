@@ -478,8 +478,11 @@ class ChatActivity : AppCompatActivity() {
     /** Share-into-app: text shared from other apps lands in the composer.
      *  Cold start only — a recreated activity must keep its restored draft. */
     private fun applySharedText(coldStart: Boolean) {
-        if (!coldStart || intent?.action != Intent.ACTION_SEND) return
-        val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (!coldStart) return
+        val shared = when (intent?.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> intent?.getStringExtra(EXTRA_PROMPT)
+        }?.trim().orEmpty()
         if (shared.isEmpty()) return
         binding.input.setText(shared)
         binding.input.setSelection(shared.length)
@@ -1937,6 +1940,8 @@ class ChatActivity : AppCompatActivity() {
         /** Widget/shortcut deep actions (voice or camera right after unlock). */
         const val EXTRA_AUTO_ACTION = "auto_action"
         const val EXTRA_NEW_CHAT = "extra_new_chat"
+        /** Text placed in the composer of a new chat (Home suggestion chips). */
+        const val EXTRA_PROMPT = "extra_prompt"
         internal const val EXTRA_SHOW_HISTORY = "extra_show_history"
 
         /** Cold-open a specific chat (project chat list). */

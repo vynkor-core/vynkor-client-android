@@ -37,6 +37,36 @@ class VynkorScreenThemeTest {
     }
 
     @Test
+    @Config(qualifiers = "notnight")
+    fun lightThemeUsesBerryTokens() {
+        val themed = ContextThemeWrapper(context(), R.style.Theme_Vynkor)
+        assertBerry(themed, androidx.appcompat.R.attr.colorPrimary, 0xFF8A4A68)
+        assertBerry(themed, com.google.android.material.R.attr.colorPrimaryContainer, 0xFFFFD8E8)
+        assertBerry(themed, com.google.android.material.R.attr.colorTertiaryContainer, 0xFFFFDBC8)
+        assertBerry(themed, com.google.android.material.R.attr.colorSurface, 0xFFFFF8F9)
+        assertBerry(themed, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF)
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun darkThemeUsesBerryTokens() {
+        val themed = ContextThemeWrapper(context(), R.style.Theme_Vynkor)
+        assertBerry(themed, androidx.appcompat.R.attr.colorPrimary, 0xFFFFB0CF)
+        assertBerry(themed, com.google.android.material.R.attr.colorPrimaryContainer, 0xFF6F3352)
+        assertBerry(themed, com.google.android.material.R.attr.colorTertiaryContainer, 0xFF653E25)
+        assertBerry(themed, com.google.android.material.R.attr.colorSurface, 0xFF1E1518)
+        assertBerry(themed, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFF160E11)
+    }
+
+    private fun assertBerry(context: Context, attr: Int, expected: Long) {
+        assertEquals(
+            context.resources.getResourceEntryName(attr),
+            expected.toInt(),
+            MaterialColors.getColor(context, attr, 0),
+        )
+    }
+
+    @Test
     @Config(sdk = [30])
     fun wallpaperPreferenceUsesVynkorPaletteOnOlderAndroid() {
         val app = context()
