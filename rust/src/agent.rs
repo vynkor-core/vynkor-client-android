@@ -343,6 +343,7 @@ impl Agent {
             timeout_ms,
             streaming: false,
             caller_plugin_id: String::new(),
+            target_plugin: String::new(),
         };
         let env = Envelope {
             payload: Some(envelope::Payload::ActionRequest(req)),
@@ -442,6 +443,7 @@ impl Agent {
             timeout_ms,
             streaming: true,
             caller_plugin_id: String::new(),
+            target_plugin: String::new(),
         };
         if let Err(error) = self.send_chat_envelope(&target, envelope::Payload::ActionRequest(req))
         {

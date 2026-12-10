@@ -167,6 +167,11 @@ class ChatAdapter(
         RecyclerView.ViewHolder(binding.root) {
         private val ctx = binding.root.context
         private var markwon: Markwon? = null
+        private val userContentColor = com.google.android.material.color.MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorOnPrimaryContainer,
+        )
+
 
         fun bind(message: ChatMessage, isSpeaking: Boolean, retryable: Boolean = false) {
             val lp = binding.bubble.layoutParams as FrameLayout.LayoutParams
@@ -182,7 +187,7 @@ class ChatAdapter(
                     lp.gravity = Gravity.END
                     binding.bubble.setBackgroundResource(R.drawable.bubble_user)
                     markwon().setMarkdown(binding.messageText, withCopyMarkers(message.content))
-                    binding.messageText.setTextColor(color(R.color.on_primary))
+                    binding.messageText.setTextColor(userContentColor)
                     binding.footerRow.visibility = View.GONE
                     itemView.setOnClickListener(null)
                     itemView.setOnLongClickListener {
@@ -278,9 +283,10 @@ class ChatAdapter(
                     strokeWidth = 0
                     cardElevation = 0f
                     setCardBackgroundColor(
-                        if (message.role == "user") 0x33FFFFFF else {
-                            ContextCompat.getColor(ctx, R.color.surface_variant)
-                        },
+                        com.google.android.material.color.MaterialColors.getColor(
+                            itemView,
+                            com.google.android.material.R.attr.colorSurfaceContainerHigh,
+                        ),
                     )
                     isClickable = true
                     isFocusable = true
@@ -306,10 +312,7 @@ class ChatAdapter(
                         layoutParams = LinearLayout.LayoutParams((22 * density).toInt(), (22 * density).toInt())
                         setImageResource(R.drawable.ic_file)
                         imageTintList = ColorStateList.valueOf(
-                            ContextCompat.getColor(
-                                ctx,
-                                if (message.role == "user") R.color.on_primary else R.color.on_surface,
-                            ),
+                            color(R.color.on_surface),
                         )
                     })
                     line.addView(TextView(ctx).apply {
@@ -322,10 +325,7 @@ class ChatAdapter(
                         text = "${attachment.name} · ${attachment.humanSize()}" +
                             if (attachment.isVideo) " · ${ctx.getString(R.string.attachment_video_badge)}" else ""
                         setTextColor(
-                            ContextCompat.getColor(
-                                ctx,
-                                if (message.role == "user") R.color.on_primary else R.color.on_surface,
-                            ),
+                            color(R.color.on_surface),
                         )
                     })
                     card.addView(line)

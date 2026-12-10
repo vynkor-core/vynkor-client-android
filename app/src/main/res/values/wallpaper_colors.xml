@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wallpaper_primary">@color/primary</color>
+    <color name="wallpaper_on_primary">@color/on_primary</color>
+    <color name="wallpaper_primary_container">@color/primary_container</color>
+    <color name="wallpaper_on_primary_container">@color/on_primary_container</color>
+    <color name="wallpaper_secondary">@color/secondary</color>
+    <color name="wallpaper_on_secondary">@color/on_secondary</color>
+    <color name="wallpaper_secondary_container">@color/secondary_container</color>
+    <color name="wallpaper_on_secondary_container">@color/on_secondary_container</color>
+</resources>

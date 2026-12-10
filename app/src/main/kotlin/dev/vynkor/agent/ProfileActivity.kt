@@ -24,6 +24,7 @@ class ProfileActivity : AppCompatActivity() {
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsetPadding()
+        binding.back.setOnClickListener { finish() }
 
         val name = binding.name
         val hostUrl = binding.hostUrl

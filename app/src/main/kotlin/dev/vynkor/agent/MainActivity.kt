@@ -19,7 +19,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import dev.vynkor.agent.agent.AgentHolder
-import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.agent.ChatBackup
@@ -41,7 +40,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private var pendingServiceStart = false
+    private val connection = HostConnectionStarter(this)
 
     /**
      * First launch with no host profile → onboarding wizard (IDEAS #6).
@@ -69,9 +68,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        applyInsetPadding()
-
-        binding.back.setOnClickListener { finish() }
+        bindPrimaryNavigation(binding.root, binding.primaryNavigation.root, R.id.home_settings)
 
         bindRow(binding.rowHosts, R.drawable.ic_hosts, R.string.hosts_title)
             .setOnClickListener { startActivity(Intent(this, HostsActivity::class.java)) }
@@ -112,7 +109,7 @@ class MainActivity : AppCompatActivity() {
             if (AgentHolder.agent != null) {
                 AgentService.stop(this)
             } else {
-                startServiceAfterPermissions()
+                connection.start()
             }
         }
 
@@ -312,119 +309,6 @@ class MainActivity : AppCompatActivity() {
         else enabled.joinToString(", ")
     }
 
-    private fun showAppearanceDialog() {
-        val themes = arrayOf(AppPrefs.THEME_SYSTEM, AppPrefs.THEME_LIGHT, AppPrefs.THEME_DARK)
-        val themeLabels = arrayOf(
-            getString(R.string.theme_system),
-            getString(R.string.theme_light),
-            getString(R.string.theme_dark),
-        )
-        val accents = arrayOf(
-            AppPrefs.ACCENT_BLUE,
-            AppPrefs.ACCENT_GREEN,
-            AppPrefs.ACCENT_PURPLE,
-            AppPrefs.ACCENT_ORANGE,
-            AppPrefs.ACCENT_ROSE,
-        )
-        val accentLabels = arrayOf(
-            getString(R.string.accent_blue),
-            getString(R.string.accent_green),
-            getString(R.string.accent_purple),
-            getString(R.string.accent_orange),
-            getString(R.string.accent_rose),
-        )
-
-        val container = androidx.appcompat.widget.LinearLayoutCompat(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val pad = (8 * resources.displayMetrics.density).toInt()
-            setPadding(pad, 0, pad, 0)
-        }
-        val themeTitle = android.widget.TextView(this).apply {
-            setText(R.string.appearance_theme_section)
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
-            setPadding((24 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
-        }
-        container.addView(themeTitle)
-        val themeGroup = android.widget.RadioGroup(this)
-        themes.forEachIndexed { i, value ->
-            themeGroup.addView(android.widget.RadioButton(this).apply {
-                id = android.view.View.generateViewId()
-                text = themeLabels[i]
-                isChecked = AppPrefs.theme(this@MainActivity) == value
-                setOnClickListener {
-                    if (AppPrefs.theme(this@MainActivity) != value) {
-                        AppPrefs.setTheme(this@MainActivity, value)
-                        AppPrefs.applyTheme(this@MainActivity)
-                        recreate()
-                    }
-                }
-            })
-        }
-        container.addView(themeGroup)
-
-        val accentTitle = android.widget.TextView(this).apply {
-            setText(R.string.appearance_accent_section)
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
-            setPadding((24 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
-        }
-        container.addView(accentTitle)
-        val accentRow = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
-        }
-        val accentColors = intArrayOf(
-            R.color.primary,
-            R.color.acc_green_primary,
-            R.color.acc_purple_primary,
-            R.color.acc_orange_primary,
-            R.color.acc_rose_primary,
-        )
-        accents.forEachIndexed { i, value ->
-            val selected = AppPrefs.accent(this) == value
-            accentRow.addView(
-                android.view.View(this).apply {
-                    layoutParams = android.widget.LinearLayout.LayoutParams(
-                        (36 * resources.displayMetrics.density).toInt(),
-                        (36 * resources.displayMetrics.density).toInt(),
-                    ).apply {
-                        marginEnd = (10 * resources.displayMetrics.density).toInt()
-                    }
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(
-                            androidx.core.content.ContextCompat.getColor(
-                                this@MainActivity,
-                                accentColors[i],
-                            ),
-                        )
-                        setStroke(
-                            (if (selected) 6 else 2) * resources.displayMetrics.density.toInt().coerceAtLeast(1),
-                            android.graphics.Color.WHITE,
-                        )
-                    }
-                    contentDescription = accentLabels[i]
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener {
-                        if (AppPrefs.accent(this@MainActivity) != value) {
-                            AppPrefs.setAccent(this@MainActivity, value)
-                            recreate()
-                        }
-                    }
-                },
-            )
-        }
-        container.addView(accentRow)
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.appearance_title)
-            .setView(container)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
-
-
     // ---------------------------------------------------------------- data
 
     @Volatile
@@ -617,32 +501,16 @@ class MainActivity : AppCompatActivity() {
         return row.root
     }
 
-    /**
-     * R-10: the service starts only after the permission dialog has been
-     * resolved (not fire-and-forget alongside it).
-     */
-    private fun startServiceAfterPermissions() {
-        if (AgentPermissions.requestIfNeeded(this, REQUEST_CODE_PERMS)) {
-            pendingServiceStart = true
-        } else {
-            AgentService.start(this)
-        }
-    }
-
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_PERMS && pendingServiceStart) {
-            pendingServiceStart = false
-            AgentService.start(this)
-        }
+        connection.onPermissionResult(requestCode)
     }
 
     companion object {
-        private const val REQUEST_CODE_PERMS = 42
         private const val MIN_BACKUP_PASSWORD = 4
     }
 }

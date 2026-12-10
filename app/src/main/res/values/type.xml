@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Berry type: Unbounded for display/headline/large titles, Onest
+         for everything people read. Both are variable fonts (OFL, see
+         licenses/); weights go through the wght axis. -->
+    <style name="TextAppearance.Vynkor.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/unbounded</item>
+        <item name="fontFamily">@font/unbounded</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.Vynkor.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <style name="TextAppearance.Vynkor.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <style name="TextAppearance.Vynkor.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+    </style>
+    <style name="TextAppearance.Vynkor.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+    </style>
+    <style name="TextAppearance.Vynkor.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+    </style>
+    <style name="TextAppearance.Vynkor.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <style name="TextAppearance.Vynkor.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <style name="TextAppearance.Vynkor.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:fontFamily">@font/onest</item>
+        <item name="fontFamily">@font/onest</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <!-- Home greeting: 34sp Unbounded, as on desktop. -->
+    <style name="TextAppearance.Vynkor.Greeting" parent="TextAppearance.Vynkor.DisplaySmall">
+        <item name="android:textSize">34sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+    <style name="TextAppearance.Vynkor.ScreenTitle" parent="TextAppearance.Vynkor.HeadlineSmall">
+        <item name="android:textSize">24sp</item>
+    </style>
+</resources>
