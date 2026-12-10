@@ -381,6 +381,11 @@
     <string name="perm_call_title">Звонки</string>
     <string name="perm_call_subtitle">хост звонит только после вашего подтверждения</string>
     <string name="home_greeting">Добрый день</string>
+    <string name="home_subtitle">Нажмите на кнопку и говорите</string>
+    <string name="home_subtitle_no_host">Подключите хост, чтобы начать разговор</string>
+    <string name="home_today">Сегодня</string>
+    <string name="home_suggest_today">Что у меня сегодня?</string>
+    <string name="home_suggest_mail">Есть важные письма?</string>
     <string name="home_tab">Главная</string>
     <string name="home_chats">Чаты</string>
     <string name="home_voice">Поговорить с Vynkor</string>

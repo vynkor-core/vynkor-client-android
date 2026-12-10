@@ -248,8 +248,8 @@
                     android:layout_marginEnd="12dp"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="10dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-                    app:cardCornerRadius="28dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="31dp"
                     app:cardElevation="0dp"
                     app:strokeColor="?attr/colorOutlineVariant"
                     app:strokeWidth="1dp">
@@ -316,6 +316,7 @@
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:contentDescription="@string/mic_button"
+                                app:shapeAppearance="@style/ShapeAppearance.Vynkor.Squircle"
                                 app:icon="@drawable/ic_mic"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp" />
@@ -344,8 +345,7 @@
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
                     android:text="@string/chats_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/TextAppearance.Vynkor.ScreenTitle" />
 
                 <TextView
                     android:id="@+id/drawerProfileName"
@@ -394,6 +394,7 @@
                 android:layout_marginBottom="8dp"
                 android:text="@string/new_chat"
                 android:textColor="?attr/colorOnPrimaryContainer"
+                app:shapeAppearance="@style/ShapeAppearance.Vynkor.Squircle"
                 app:backgroundTint="?attr/colorPrimaryContainer"
                 app:icon="@drawable/ic_add"
                 app:iconTint="?attr/colorOnPrimaryContainer" />
