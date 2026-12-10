@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="chat_history_side_by_side">true</bool>
+    <dimen name="chat_message_max_width">420dp</dimen>
+</resources>

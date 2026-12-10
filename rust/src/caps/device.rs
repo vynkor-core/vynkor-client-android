@@ -479,6 +479,7 @@ mod tests {
             timeout_ms: 1000,
             streaming: false,
             caller_plugin_id: String::new(),
+            target_plugin: String::new(),
         }
     }
 

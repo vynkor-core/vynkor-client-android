@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="home_side_by_side">false</bool>
+    <dimen name="home_column_gap">32dp</dimen>
+</resources>

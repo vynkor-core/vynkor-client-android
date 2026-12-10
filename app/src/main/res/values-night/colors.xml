@@ -2,32 +2,32 @@
 <resources>
     <color name="ic_launcher_background">#2F6BFF</color>
 
-    <color name="primary">#AAC7FF</color>
+    <color name="primary">#F1B3D4</color>
     <color name="primary_dark">#1E4FD8</color>
-    <color name="primary_container">#0F3C85</color>
-    <color name="on_primary">#00315C</color>
-    <color name="on_primary_container">#D8E2FF</color>
+    <color name="primary_container">#68364F</color>
+    <color name="on_primary">#492239</color>
+    <color name="on_primary_container">#FFD8EB</color>
 
-    <color name="secondary">#C0C6DC</color>
-    <color name="on_secondary">#272C3F</color>
-    <color name="secondary_container">#33394E</color>
-    <color name="on_secondary_container">#DCE1F9</color>
+    <color name="secondary">#E0B9CC</color>
+    <color name="on_secondary">#442936</color>
+    <color name="secondary_container">#5D3B4C</color>
+    <color name="on_secondary_container">#FCDAEB</color>
 
-    <color name="background">#121318</color>
-    <color name="on_background">#E3E3E8</color>
-    <color name="surface">#121318</color>
-    <color name="on_surface">#E3E3E8</color>
-    <color name="surface_variant">#44464F</color>
-    <color name="on_surface_variant">#C5C7D0</color>
+    <color name="background">#1D151A</color>
+    <color name="on_background">#F5E8EF</color>
+    <color name="surface">#1D151A</color>
+    <color name="on_surface">#F5E8EF</color>
+    <color name="surface_variant">#51424B</color>
+    <color name="on_surface_variant">#D7C2CE</color>
 
-    <color name="surface_container_low">#1B1B21</color>
-    <color name="surface_container">#1F1F26</color>
-    <color name="surface_container_high">#292932</color>
-    <color name="surface_container_highest">#33343E</color>
+    <color name="surface_container_low">#261C22</color>
+    <color name="surface_container">#2D2128</color>
+    <color name="surface_container_high">#382A32</color>
+    <color name="surface_container_highest">#44323D</color>
 
-    <color name="surface_bubble">#2A2D36</color>
-    <color name="outline">#8E9099</color>
-    <color name="outline_variant">#44464F</color>
+    <color name="surface_bubble">#34262F</color>
+    <color name="outline">#AB95A2</color>
+    <color name="outline_variant">#574550</color>
 
     <color name="error">#F2B8B5</color>
     <color name="on_error">#601410</color>
@@ -36,4 +36,14 @@
 
     <color name="connected">#81C784</color>
     <color name="disconnected">#6E6E6E</color>
+    <color name="home_ring_outer">#33242E</color>
+    <color name="home_ring_warm">#4C303B</color>
+    <color name="acc_blue_primary">#AAC7FF</color>
+    <color name="acc_blue_on_primary">#00315C</color>
+    <color name="acc_blue_primary_container">#0F3C85</color>
+    <color name="acc_blue_on_primary_container">#D8E2FF</color>
+    <color name="acc_blue_secondary">#C0C6DC</color>
+    <color name="acc_blue_on_secondary">#272C3F</color>
+    <color name="acc_blue_secondary_container">#33394E</color>
+    <color name="acc_blue_on_secondary_container">#DCE1F9</color>
 </resources>

@@ -1,6 +1,7 @@
 package dev.vynkor.agent.agent
 
 import android.content.Context
+import android.os.Build
 import dev.vynkor.agent.R
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -22,6 +23,8 @@ object AppPrefs {
     const val THEME_LIGHT = "light"
     const val THEME_DARK = "dark"
 
+    const val ACCENT_WALLPAPER = "wallpaper"
+    const val ACCENT_VYNKOR = "vynkor"
     const val ACCENT_BLUE = "blue"
     const val ACCENT_GREEN = "green"
     const val ACCENT_PURPLE = "purple"
@@ -35,8 +38,12 @@ object AppPrefs {
         prefs(context).edit().putString(KEY_THEME, value).apply()
     }
 
-    fun accent(context: Context): String =
-        prefs(context).getString(KEY_ACCENT, ACCENT_BLUE) ?: ACCENT_BLUE
+    fun supportsWallpaperAccent(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    fun accent(context: Context): String {
+        val accent = prefs(context).getString(KEY_ACCENT, ACCENT_VYNKOR) ?: ACCENT_VYNKOR
+        return if (accent == ACCENT_WALLPAPER && !supportsWallpaperAccent()) ACCENT_VYNKOR else accent
+    }
 
     fun setAccent(context: Context, value: String) {
         prefs(context).edit().putString(KEY_ACCENT, value).apply()
@@ -83,8 +90,10 @@ object AppPrefs {
         prefs(context).edit().putBoolean(KEY_WIZARD_DONE, true).apply()
     }
 
-    /** Theme overlay resource for the chosen accent (blue = base theme). */
+    /** Theme overlay resource for the chosen accent (Vynkor = base theme). */
     fun accentThemeRes(context: Context): Int = when (accent(context)) {
+        ACCENT_WALLPAPER -> R.style.Theme_Vynkor_AccentWallpaper
+        ACCENT_BLUE -> R.style.Theme_Vynkor_AccentBlue
         ACCENT_GREEN -> R.style.Theme_Vynkor_AccentGreen
         ACCENT_PURPLE -> R.style.Theme_Vynkor_AccentPurple
         ACCENT_ORANGE -> R.style.Theme_Vynkor_AccentOrange

@@ -10,6 +10,7 @@ import com.k2fsa.sherpa.onnx.OfflineStream
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * Process-wide, lazy on-device speech-to-text engine backed by sherpa-onnx.
@@ -140,7 +141,7 @@ class SttEngine private constructor(context: Context) {
 
     private fun decode(samples: FloatArray): String {
         val rec = recognizer ?: return ""
-        if (samples.isEmpty()) return ""
+        if (!hasSignalAbovePcmFloor(samples)) return ""
         return try {
             val stream: OfflineStream = rec.createStream()
             try {
@@ -226,3 +227,9 @@ class SttSession internal constructor() {
 }
 
 private const val SAMPLE_PREALLOC = 16_000 * 30
+
+
+// Near-digital silence from some capture devices can produce repeated words in the recognizer.
+// Use a conservative peak floor just above 16 signed 16-bit PCM steps, about -66 dBFS.
+internal fun hasSignalAbovePcmFloor(samples: FloatArray): Boolean =
+    samples.any { abs(it) > 16f / 32768f }

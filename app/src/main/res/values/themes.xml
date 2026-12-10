@@ -30,6 +30,28 @@
 
     <!-- Accent overlays (Appearance -> Accent); only primary/secondary and
          their containers change, surfaces stay put. -->
+    <style name="Theme.Vynkor.AccentWallpaper" parent="">
+        <item name="colorPrimary">@color/wallpaper_primary</item>
+        <item name="colorOnPrimary">@color/wallpaper_on_primary</item>
+        <item name="colorPrimaryContainer">@color/wallpaper_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/wallpaper_on_primary_container</item>
+        <item name="colorSecondary">@color/wallpaper_secondary</item>
+        <item name="colorOnSecondary">@color/wallpaper_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/wallpaper_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/wallpaper_on_secondary_container</item>
+    </style>
+
+    <style name="Theme.Vynkor.AccentBlue">
+        <item name="colorPrimary">@color/acc_blue_primary</item>
+        <item name="colorOnPrimary">@color/acc_blue_on_primary</item>
+        <item name="colorPrimaryContainer">@color/acc_blue_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/acc_blue_on_primary_container</item>
+        <item name="colorSecondary">@color/acc_blue_secondary</item>
+        <item name="colorOnSecondary">@color/acc_blue_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/acc_blue_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/acc_blue_on_secondary_container</item>
+    </style>
+
     <style name="Theme.Vynkor.AccentGreen">
         <item name="colorPrimary">@color/acc_green_primary</item>
         <item name="colorSecondary">@color/acc_green_primary</item>
