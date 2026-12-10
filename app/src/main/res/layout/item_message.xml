@@ -12,14 +12,13 @@
         android:layout_height="wrap_content"
         android:layout_gravity="start"
         android:background="@drawable/bubble_assistant"
-        android:maxWidth="304dp"
         android:padding="12dp">
 
         <TextView
             android:id="@+id/messageText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxWidth="280dp"
+            android:maxWidth="@dimen/chat_message_max_width"
             android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textColor="@color/on_surface"
             app:layout_constrainedWidth="true"
@@ -66,7 +65,9 @@
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="@id/messageText"
             app:layout_constraintStart_toStartOf="@id/messageText"
-            app:layout_constraintTop_toBottomOf="@id/messageText">            <ImageButton
+            app:layout_constraintTop_toBottomOf="@id/messageText">
+
+            <ImageButton
                 android:id="@+id/copyAction"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

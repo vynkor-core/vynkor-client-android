@@ -196,12 +196,18 @@ class AgentService : Service() {
      * without an error — the connect merely times out. Name the real cause
      * instead of a bare timeout.
      */
-    private fun unreachableReason(raw: String): String =
-        if (!AgentPermissions.hasLocalNetwork(this)) {
+    private fun unreachableReason(raw: String): String = when {
+        !AgentPermissions.hasLocalNetwork(this) ->
             getString(R.string.local_network_permission_missing)
-        } else {
-            raw
-        }
+        raw.contains("connection refused", ignoreCase = true) ->
+            getString(R.string.host_connection_refused)
+        raw.contains("timed out", ignoreCase = true) ||
+            raw.contains("timeout", ignoreCase = true) ->
+            getString(R.string.host_connection_timed_out)
+        raw.contains("network is unreachable", ignoreCase = true) ->
+            getString(R.string.host_network_unreachable)
+        else -> raw
+    }
 
     private fun stopAgent() {
         val stopping = agent
@@ -320,9 +326,11 @@ class AgentService : Service() {
         private const val ACTION_STOP = "dev.vynkor.agent.STOP"
         private const val ACTION_RESTART = "dev.vynkor.agent.RESTART"
 
-        fun start(context: Context) {
-            EventLog.push("service", "start requested")
-            startCatching(context, Intent(context, AgentService::class.java))
+        fun start(context: Context, restart: Boolean = false) {
+            EventLog.push("service", if (restart) "manual reconnect requested" else "start requested")
+            val intent = Intent(context, AgentService::class.java)
+            if (restart) intent.action = ACTION_RESTART
+            startCatching(context, intent)
         }
 
         /**

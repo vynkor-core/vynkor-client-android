@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -25,11 +24,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -45,7 +42,6 @@ import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityChatBinding
 import dev.vynkor.agent.databinding.ItemProjectRowBinding
 import dev.vynkor.agent.agent.AgentHolder
-import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AiAgent
@@ -66,8 +62,6 @@ import dev.vynkor.agent.agent.Project
 import dev.vynkor.agent.agent.ProjectFilesStore
 import dev.vynkor.agent.agent.ProjectStore
 import dev.vynkor.agent.agent.SttEngine
-import dev.vynkor.agent.agent.SttRecorder
-import dev.vynkor.agent.agent.SttSession
 import dev.vynkor.agent.agent.TtsEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -93,7 +87,7 @@ class ChatActivity : AppCompatActivity() {
 
     private lateinit var adapter: ChatAdapter
     private lateinit var drawerAdapter: ChatListAdapter
-    private lateinit var drawer: DrawerLayout
+    private lateinit var historyPanel: ChatHistoryPanel
     private lateinit var binding: ActivityChatBinding
     private var profile: HostProfile? = null
     private lateinit var chat: Chat
@@ -112,8 +106,7 @@ class ChatActivity : AppCompatActivity() {
     private var hostModels: List<AiModel> = emptyList()
     private var hostAgents: List<AiAgent> = emptyList()
 
-    private val recorder = SttRecorder()
-    private var sttPending = false
+    private lateinit var dictation: DictationController
 
     private val pendingAttachments = mutableListOf<Attachment>()
 
@@ -153,20 +146,8 @@ class ChatActivity : AppCompatActivity() {
     @Volatile
     private var pendingHostStream = false
 
-    /** Set when [autoConnect] asked for permissions and waits for the result. */
-    private var pendingServiceStart = false
+    private val connection = HostConnectionStarter(this)
 
-    // Live-dictation state (offline model, emulated streaming).
-    @Volatile
-    private var sttSession: SttSession? = null
-    private var partialJob: Job? = null
-    private var sttDraftPrefix = ""
-
-    /** Last draft the dictation loop wrote; detects manual edits (R-24). */
-    @Volatile
-    private var lastGeneratedDraft: String? = null
-
-    /** Progressive reveal of the latest assistant reply (display-only). */
     private var typingJob: Job? = null
 
     /**
@@ -185,7 +166,7 @@ class ChatActivity : AppCompatActivity() {
                     pendingHostStream = false
                     toggleHostStream()
                 } else {
-                    startDictation()
+                    dictation.start()
                 }
             } else {
                 pendingHostStream = false
@@ -199,31 +180,53 @@ class ChatActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityChatBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        applyInsetPadding()
+        dictation = DictationController(
+            scope = lifecycleScope,
+            source = LocalDictationSource(SttEngine.get(this)),
+            readDraft = { binding.input.text?.toString().orEmpty() },
+            readCursor = { binding.input.selectionStart },
+            writeDraft = {
+                binding.input.setText(it.text)
+                binding.input.setSelection(it.cursor)
+            },
+            onPhase = { phase ->
+                if (phase == DictationController.Phase.LISTENING ||
+                    phase == DictationController.Phase.RECOGNIZING
+                ) hapticTick()
+                renderVoiceStatus()
+            },
+            onIssue = { issue ->
+                when (issue) {
+                    DictationController.Issue.MODEL_UNAVAILABLE -> snack(R.string.stt_not_ready)
+                    DictationController.Issue.MICROPHONE_FAILED -> snack(R.string.mic_start_failed)
+                    DictationController.Issue.SESSION_LIMIT -> snack(R.string.mic_session_limit, Snackbar.LENGTH_LONG)
+                    DictationController.Issue.NO_SPEECH -> snack(R.string.voice_no_speech)
+                }
+            },
+        )
 
         profile = ProfileStore.active(this)
         chat = Chat()
-        pendingAutoAction = intent?.getStringExtra(EXTRA_AUTO_ACTION)
+        pendingAutoAction = if (savedInstanceState == null) {
+            intent?.getStringExtra(EXTRA_AUTO_ACTION)
+        } else {
+            savedInstanceState.getString(STATE_PENDING_AUTO_ACTION)
+        }
 
-        drawer = binding.drawer
-        // R-20 (№32): fixed 300dp was ~94% of a narrow screen — cap at 80%.
-        val panel = binding.drawerPanel
-        panel.layoutParams.width = minOf(
-            (resources.displayMetrics.widthPixels * 8) / 10,
-            (300 * resources.displayMetrics.density).toInt(),
-        )
-
-        // Opening the drawer (chats/settings) hides the keyboard right away.
-        drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerOpened(drawerView: View) {
-                ViewCompat.getWindowInsetsController(window.decorView)?.hide(WindowInsetsCompat.Type.ime())
-            }
-        })
-
+        historyPanel = ChatHistoryPanel(binding, onBackPressedDispatcher)
+        bindPrimaryNavigation(binding.root, binding.primaryNavigation.root, R.id.home_chats) {
+            toggleHistory()
+        }
         val toolbar = binding.toolbar
         refreshTitle()
         refreshModelChip()
-        toolbar.setNavigationOnClickListener { drawer.openDrawer(GravityCompat.START) }
+        if (historyPanel.isSideBySide) {
+            toolbar.setNavigationIcon(R.drawable.ic_back)
+            toolbar.setNavigationContentDescription(R.string.back)
+            toolbar.setNavigationOnClickListener { finish() }
+        } else {
+            toolbar.setNavigationOnClickListener { toggleHistory() }
+        }
         toolbar.setOnClickListener { showModelPicker() }
 
         val list = binding.messages
@@ -270,24 +273,25 @@ class ChatActivity : AppCompatActivity() {
         // Single composer action slot: mic when empty/dictating, send when
         // there is text to send. Same position, icon swaps.
         binding.composerAction.setOnClickListener {
-            if (busy) {
-                abortGeneration()
-                return@setOnClickListener
-            }
-            val hasText = input.text?.isNotBlank() == true
-            val hasAttachments = pendingAttachments.isNotEmpty()
-            val dictating = recorder.isRecording() || sttPending || AgentHolder.micStreaming.value
             when {
-                (hasText || hasAttachments) && !dictating -> sendMessage(input)
-                else -> toggleDictation(input)
+                dictation.inProgress -> toggleDictation()
+                busy -> abortGeneration()
+                AgentHolder.micStreaming.value -> toggleHostStream()
+                input.text?.isNotBlank() == true || pendingAttachments.isNotEmpty() -> sendMessage(input)
+                else -> toggleDictation()
             }
         }
         binding.composerAction.setOnLongClickListener {
-            pendingHostStream = false
-            toggleHostStream()
+            if (!dictation.inProgress) {
+                pendingHostStream = false
+                toggleHostStream()
+            }
             true
         }
-        input.doAfterTextChanged { updateComposerButtons() }
+        input.doAfterTextChanged {
+            dictation.onDraftChanged(it)
+            updateComposerButtons()
+        }
 
         binding.attachButton.setOnClickListener { showAttachMenu() }
 
@@ -297,19 +301,15 @@ class ChatActivity : AppCompatActivity() {
 
         binding.newChat.setOnClickListener {
             loadChat(null)
-            drawer.closeDrawers()
+            historyPanel.close()
         }
         projectsExpanded = AppPrefs.projectsExpanded(this)
         binding.addProject.setOnClickListener { showNewProjectDialog() }
         binding.projectsHeader.setOnClickListener { toggleProjects() }
-        binding.settings.setOnClickListener {
-            drawer.closeDrawers()
-            startActivity(Intent(this, MainActivity::class.java))
-        }
         binding.lockNow.setOnClickListener {
             // Manual lock: drop the session flag and show the lock screen.
             AppLock.unlocked = false
-            drawer.closeDrawers()
+            historyPanel.close()
             startActivity(Intent(this, LockActivity::class.java))
         }
 
@@ -362,6 +362,9 @@ class ChatActivity : AppCompatActivity() {
             profile?.let { p -> ChatStore.load(this, p.id, chatId) }?.let { loadChat(it) }
         }
         applySharedText(savedInstanceState == null)
+        val showHistory = savedInstanceState?.getBoolean(STATE_HISTORY_VISIBLE)
+            ?: intent.getBooleanExtra(EXTRA_SHOW_HISTORY, false)
+        if (showHistory) historyPanel.open()
         autoConnect()
 
         val welcomeChips = binding.welcomeChips
@@ -409,16 +412,7 @@ class ChatActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            AgentHolder.micStreaming.collect { streaming ->
-                val listeningView = binding.listening
-                if (streaming) {
-                    listeningView.setText(R.string.mic_host_listening)
-                    listeningView.visibility = View.VISIBLE
-                } else if (!recorder.isRecording() && !sttPending) {
-                    listeningView.visibility = View.GONE
-                }
-                updateComposerButtons()
-            }
+            AgentHolder.micStreaming.collect { renderVoiceStatus() }
         }
 
         binding.ttsStop.setOnClickListener { stopSpeaking() }
@@ -493,27 +487,28 @@ class ChatActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_AUTO_ACTION, pendingAutoAction)
+        outState.putBoolean(STATE_HISTORY_VISIBLE, !historyPanel.isSideBySide && historyPanel.isOpen)
         outState.putString(STATE_DRAFT, binding.input.text?.toString())
         outState.putString(STATE_CHAT_ID, chat.id)
         savePendingAttachments(outState)
         if (searchQuery.isNotBlank()) outState.putString(STATE_SEARCH, searchQuery)
     }
 
+    override fun onStop() {
+        super.onStop()
+        dictation.leaveComposer()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         skipTypewriter()
-        partialJob?.cancel()
-        partialJob = null
-        sttSession = null
+        dictation.cancel()
         ChatRequests.detach(replyListener)
         confirmDialog?.dismiss()
         confirmDialog = null
         // Rotation keeps the unsent attachments (restored from the bundle).
         if (!isChangingConfigurations) discardPendingAttachments()
-        if (recorder.isRecording()) {
-            recorder.stop()
-        }
-        sttPending = false
         if (AgentHolder.micStreaming.value) {
             // Leaving the chat ends the user's explicit streaming context.
             Thread({ AgentHolder.micSession?.stopSession("chat closed") }, "mic-session-stop")
@@ -529,6 +524,7 @@ class ChatActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_NEW_CHAT, false)) {
             loadChat(null)
         }
+        if (intent.getBooleanExtra(EXTRA_SHOW_HISTORY, false)) historyPanel.open()
         intent.getStringExtra(EXTRA_AUTO_ACTION)?.let { pendingAutoAction = it }
         tryRunAutoAction()
     }
@@ -538,11 +534,11 @@ class ChatActivity : AppCompatActivity() {
      * (AppLock.unlocked) so mic/camera never run behind the lock screen.
      */
     private fun tryRunAutoAction() {
-        if (!AppLock.unlocked) return
+        if (!AppLock.unlocked || connection.isAwaitingPermissions) return
         val action = pendingAutoAction ?: return
         pendingAutoAction = null
         when (action) {
-            AUTO_VOICE -> toggleDictation(binding.input)
+            AUTO_VOICE -> if (profile != null) toggleDictation()
             AUTO_CAMERA -> ensureCameraPermissionThenCapture()
         }
     }
@@ -625,9 +621,15 @@ class ChatActivity : AppCompatActivity() {
         } else {
             ChatStore.search(this, active.id, query)
         }
-        binding.searchEmpty.visibility =
-            if (query.isNotEmpty() && filtered.isEmpty()) View.VISIBLE else View.GONE
-        drawerAdapter.submit(filtered, query = query.ifEmpty { null })
+        binding.searchEmpty.setText(
+            when {
+                query.isNotEmpty() -> R.string.no_search_results
+                active == null -> R.string.no_host_body
+                else -> R.string.chat_history_empty
+            },
+        )
+        binding.searchEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        drawerAdapter.submit(filtered, query = query.ifEmpty { null }, selectedId = chat.id)
     }
 
     /**
@@ -966,21 +968,7 @@ class ChatActivity : AppCompatActivity() {
     /** Tries to reach the last active host as soon as the app opens. */
     private fun autoConnect() {
         if (profile != null && AgentHolder.agent == null) {
-            startServiceAfterPermissions()
-        }
-    }
-
-    /**
-     * R-10: the service starts only after the permission dialog has been
-     * resolved (not fire-and-forget alongside it). Providers re-check grants
-     * per call, so a partially-granted set degrades gracefully.
-     */
-    private fun startServiceAfterPermissions() {
-        if (pendingServiceStart) return // dialog already up (onResume re-entry)
-        if (AgentPermissions.requestIfNeeded(this, REQUEST_CODE_PERMS)) {
-            pendingServiceStart = true
-        } else {
-            AgentService.start(this)
+            connection.start()
         }
     }
 
@@ -990,13 +978,11 @@ class ChatActivity : AppCompatActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_PERMS && pendingServiceStart) {
-            pendingServiceStart = false
-            AgentService.start(this)
-        }
+        if (connection.onPermissionResult(requestCode)) tryRunAutoAction()
     }
 
     private fun loadChat(loaded: Chat?) {
+        dictation.cancel()
         skipTypewriter()
         drafts[chat.id] = binding.input.text?.toString().orEmpty()
         discardPendingAttachments()
@@ -1008,12 +994,13 @@ class ChatActivity : AppCompatActivity() {
         refreshTitle()
         updateWelcome()
         setBusyUi()
-        drawer.closeDrawers()
+        historyPanel.close()
         val draft = drafts[chat.id].orEmpty()
         if (binding.input.text?.toString() != draft) {
             binding.input.setText(draft)
             binding.input.setSelection(draft.length)
         }
+        refreshChatList()
         consumePendingHighlight()
     }
 
@@ -1174,6 +1161,23 @@ class ChatActivity : AppCompatActivity() {
         val text = input.text?.toString()?.trim().orEmpty()
         if (busy) return
         if (text.isEmpty() && pendingAttachments.isEmpty()) return
+        if (profile != null && !AgentHolder.connectionState.value) {
+            val status = AgentHolder.hostStatus.value
+            val message = when (status) {
+                is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
+                HostStatus.Connecting -> getString(R.string.status_connecting)
+                HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
+                else -> getString(R.string.not_connected)
+            }
+            val feedback = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+            if (status !is HostStatus.Connecting) {
+                feedback.setAction(R.string.retry) {
+                    connection.start(retry = AgentHolder.agent != null)
+                }
+            }
+            feedback.show()
+            return
+        }
         // Checked before the composer is cleared: a config error used to eat
         // the typed text.
         aiConfigErrorOrNull()?.let {
@@ -1562,11 +1566,27 @@ class ChatActivity : AppCompatActivity() {
     private fun updateComposerButtons() {
         val hasText = binding.input.text?.isNotBlank() == true
         val hasAttachments = pendingAttachments.isNotEmpty()
-        val dictating = recorder.isRecording() || sttPending || AgentHolder.micStreaming.value
+        val hostStreaming = AgentHolder.micStreaming.value
         val action = binding.composerAction
+        action.isEnabled = dictation.phase != DictationController.Phase.RECOGNIZING
+        if (dictation.inProgress || hostStreaming) {
+            val recognizing = dictation.phase == DictationController.Phase.RECOGNIZING
+            action.setIconResource(if (recognizing) R.drawable.ic_mic else R.drawable.ic_stop)
+            action.setIconTintResource(R.color.on_primary_container)
+            action.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    action,
+                    com.google.android.material.R.attr.colorPrimaryContainer,
+                ),
+            )
+            action.contentDescription = getString(
+                if (recognizing) R.string.voice_recognizing else R.string.voice_stop,
+            )
+            return
+        }
         if (busy) {
             action.setIconResource(R.drawable.ic_stop)
-            action.setIconTintResource(R.color.on_primary)
+            action.setIconTintResource(R.color.on_error)
             action.backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
                     com.google.android.material.color.MaterialColors.getColor(
@@ -1577,9 +1597,14 @@ class ChatActivity : AppCompatActivity() {
             action.contentDescription = getString(R.string.stop_button)
             return
         }
-        if ((hasText || hasAttachments) && !dictating) {
+        if (hasText || hasAttachments) {
             action.setIconResource(R.drawable.ic_send)
-            action.setIconTintResource(R.color.on_primary)
+            action.iconTint = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    action,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                ),
+            )
             action.backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
                     com.google.android.material.color.MaterialColors.getColor(
@@ -1590,16 +1615,12 @@ class ChatActivity : AppCompatActivity() {
             action.contentDescription = getString(R.string.send_button)
         } else {
             action.setIconResource(R.drawable.ic_mic)
-            if (dictating) {
-                action.setIconTintResource(R.color.error)
-            } else {
-                action.iconTint = android.content.res.ColorStateList.valueOf(
-                    com.google.android.material.color.MaterialColors.getColor(
-                        action,
-                        androidx.appcompat.R.attr.colorPrimary,
-                    ),
-                )
-            }
+            action.iconTint = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    action,
+                    androidx.appcompat.R.attr.colorPrimary,
+                ),
+            )
             action.backgroundTintList = null
             action.contentDescription = getString(R.string.mic_button)
         }
@@ -1782,10 +1803,10 @@ class ChatActivity : AppCompatActivity() {
                 if (AppPrefs.convMode(this)) {
                     val idle = !busy &&
                         AgentHolder.agent != null &&
-                        !recorder.isRecording() &&
-                        !sttPending &&
+                        !dictation.inProgress &&
+                        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
                         !AgentHolder.micStreaming.value
-                    if (idle) startDictation()
+                    if (idle && AppLock.unlocked && (!historyPanel.isOpen || historyPanel.isSideBySide)) toggleDictation()
                 }
             }
         }
@@ -1867,15 +1888,17 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    private fun toggleDictation(input: EditText) {
-        if (recorder.isRecording()) {
-            stopDictation(input)
-            return
-        }
-        if (sttPending) {
-            sttPending = false
-            setListeningUi(false)
-            return
+    private fun toggleHistory() {
+        if (!historyPanel.isOpen && !historyPanel.isSideBySide) dictation.leaveComposer()
+        historyPanel.toggle()
+    }
+
+    private fun toggleDictation() {
+        when (dictation.phase) {
+            DictationController.Phase.PREPARING -> { dictation.cancel(); return }
+            DictationController.Phase.LISTENING -> { dictation.stop(); return }
+            DictationController.Phase.RECOGNIZING -> return
+            else -> Unit
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -1883,130 +1906,26 @@ class ChatActivity : AppCompatActivity() {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        startDictation()
+        dictation.start()
     }
 
-    private fun startDictation() {
-        sttPending = true
-        setListeningUi(true)
-        val engine = SttEngine.get(this)
-        if (engine.isReady()) {
-            beginRecording()
-            return
+    private fun renderVoiceStatus() {
+        val label = when {
+            AgentHolder.micStreaming.value -> R.string.mic_host_listening
+            dictation.phase == DictationController.Phase.PREPARING -> R.string.voice_preparing
+            dictation.phase == DictationController.Phase.LISTENING -> R.string.mic_listening
+            dictation.phase == DictationController.Phase.RECOGNIZING -> R.string.voice_recognizing
+            dictation.phase == DictationController.Phase.READY -> R.string.voice_ready
+            else -> null
         }
-        engine.ensureLoaded {
-            // loader thread — hop back to the main thread for UI/recording
-            runOnUiThread {
-                if (isDestroyed || !sttPending) return@runOnUiThread
-                if (SttEngine.get(this).isReady()) {
-                    beginRecording()
-                } else {
-                    sttPending = false
-                    setListeningUi(false)
-                    snack(R.string.stt_not_ready)
-                }
-            }
-        }
-    }
-
-    private fun beginRecording() {
-        val session = SttEngine.get(this).newSession()
-        if (session == null) {
-            sttPending = false
-            setListeningUi(false)
-            snack(R.string.stt_not_ready)
-            return
-        }
-        sttSession = session
-        val input = binding.input
-        val editable = input.text?.toString().orEmpty()
-        sttDraftPrefix = editable.substring(0, input.selectionStart.coerceIn(0, editable.length))
-        lastGeneratedDraft = null
-        recorder.start(onChunk = ::onSttChunk)
-        if (!recorder.isRecording()) {
-            sttSession = null
-            sttPending = false
-            setListeningUi(false)
-            snack(R.string.mic_start_failed)
-            return
-        }
-        hapticTick()
-        partialJob = lifecycleScope.launch {
-            val startedAt = SystemClock.elapsedRealtime()
-            while (isActive && sttSession != null) {
-                delay(PARTIAL_INTERVAL_MS)
-                if (SystemClock.elapsedRealtime() - startedAt >= MAX_DICTATION_MS) {
-                    stopDictation(input)
-                    snack(R.string.mic_session_limit, Snackbar.LENGTH_LONG)
-                    break
-                }
-                val current = sttSession ?: break
-                val text = withContext(Dispatchers.IO) {
-                    SttEngine.get(this@ChatActivity).partial(current)
-                }
-                if (text.isNotBlank()) {
-                    updateDraft(text)
-                }
-            }
-        }
-    }
-
-    /** Recorder thread: accumulate audio only — decoding happens on IO. */
-    private fun onSttChunk(chunk: FloatArray) {
-        val session = sttSession ?: return
-        SttEngine.get(this).feed(session, chunk)
-    }
-
-    private fun stopDictation(input: EditText) {
-        sttPending = false
-        partialJob?.cancel()
-        partialJob = null
-        val session = sttSession
-        sttSession = null
-        recorder.stop()
-        hapticTick()
-        setListeningUi(false)
-        if (session != null) {
-            lifecycleScope.launch {
-                val text = withContext(Dispatchers.IO) {
-                    SttEngine.get(this@ChatActivity).finish(session)
-                }
-                if (text.isNotBlank()) {
-                    updateDraft(text)
-                }
-            }
-        }
-    }
-
-    /** Live draft: prefix (text before the cursor at dictation start) + partial.
-     *  R-24: text the user typed since the last generated draft is preserved
-     *  and re-appended, not silently overwritten. */
-    private fun updateDraft(text: String) {
-        val input = binding.input
-        val current = input.text?.toString().orEmpty()
-        val generated = sttDraftPrefix + text
-        val updated = if (lastGeneratedDraft != null && current != lastGeneratedDraft) {
-            val userTail = if (current.startsWith(lastGeneratedDraft!!)) {
-                current.substring(lastGeneratedDraft!!.length)
-            } else {
-                ""
-            }
-            generated + userTail
-        } else {
-            generated
-        }
-        input.setText(updated)
-        input.setSelection(updated.length)
-        lastGeneratedDraft = updated
-    }
-
-    private fun setListeningUi(listening: Boolean) {
-        binding.listening.visibility = if (listening) View.VISIBLE else View.GONE
+        if (label != null) binding.listening.setText(label)
+        binding.listening.visibility = if (label == null) View.GONE else View.VISIBLE
         updateComposerButtons()
     }
 
     companion object {
-        private const val REQUEST_CODE_PERMS = 42
+        private const val STATE_PENDING_AUTO_ACTION = "state_pending_auto_action"
+        private const val STATE_HISTORY_VISIBLE = "state_history_visible"
         private const val STATE_DRAFT = "state_draft"
         private const val STATE_CHAT_ID = "state_chat_id"
         private const val STATE_SEARCH = "state_search"
@@ -2018,17 +1937,12 @@ class ChatActivity : AppCompatActivity() {
         /** Widget/shortcut deep actions (voice or camera right after unlock). */
         const val EXTRA_AUTO_ACTION = "auto_action"
         const val EXTRA_NEW_CHAT = "extra_new_chat"
+        internal const val EXTRA_SHOW_HISTORY = "extra_show_history"
 
         /** Cold-open a specific chat (project chat list). */
         const val EXTRA_CHAT_ID = "extra_chat_id"
         const val AUTO_VOICE = "voice"
         const val AUTO_CAMERA = "camera"
-
-        /** How often the offline recognizer re-decodes the accumulated audio. */
-        private const val PARTIAL_INTERVAL_MS = 1000L
-
-        /** Hard cap on one local dictation session (R-11 memory fuse). */
-        private const val MAX_DICTATION_MS = 5 * 60_000L
 
         /** Stand-in text for a turn that carried only attachments. */
         private const val ATTACHMENT_ONLY = "(see attached files)"

@@ -14,6 +14,9 @@
     <string name="status_connecting">Подключение…</string>
     <string name="status_reconnecting">Переподключение…</string>
     <string name="status_unreachable_fmt">Хост недоступен — %1$s</string>
+    <string name="host_connection_refused">Хост отклонил подключение. Проверьте, что Vynkor на хосте запущен.</string>
+    <string name="host_connection_timed_out">Хост не ответил вовремя. Проверьте адрес и подключение к сети.</string>
+    <string name="host_network_unreachable">Нет доступа к сети хоста. Проверьте подключение.</string>
     <string name="status_connected">Подключено</string>
     <string name="connect_button">Подключить</string>
     <string name="disconnect_button">Отключить</string>
@@ -175,7 +178,7 @@
     <string name="data_clear_history">Очистить историю чатов</string>
     <string name="data_clear_confirm_fmt">Удалить %d чатов на всех хостах? Действие необратимо.</string>
     <string name="data_history_empty">Чатов для очистки нет</string>
-    <string name="data_restore_confirm_fmt">Заменить все данные на устройстве этой копией?\n\nПрофилей: %d · чатов: %d · проектов: %d</string>
+    <string name="data_restore_confirm_fmt">Заменить все данные на устройстве этой копией?\n\nПрофилей: %1$d · чатов: %2$d · проектов: %3$d</string>
     <string name="data_saved">Копия сохранена</string>
     <string name="data_restored">Копия восстановлена</string>
     <string name="data_export_failed">Не удалось сохранить копию</string>
@@ -377,4 +380,18 @@
     <string name="perm_sms_send_subtitle">хост отправляет только после вашего подтверждения</string>
     <string name="perm_call_title">Звонки</string>
     <string name="perm_call_subtitle">хост звонит только после вашего подтверждения</string>
+    <string name="home_greeting">Добрый день</string>
+    <string name="home_tab">Главная</string>
+    <string name="home_chats">Чаты</string>
+    <string name="home_voice">Поговорить с Vynkor</string>
+    <string name="home_link_host">Подключить хост</string>
+    <string name="accent_vynkor">Vynkor</string>
+    <string name="accent_wallpaper">Цвета обоев</string>
+    <string name="home_pair_host">Настроить хост</string>
+    <string name="chat_history_empty">Чатов пока нет</string>
+    <string name="voice_preparing">Подготовка микрофона…</string>
+    <string name="voice_recognizing">Распознаю речь…</string>
+    <string name="voice_ready">Текст можно отредактировать</string>
+    <string name="voice_stop">Остановить запись</string>
+    <string name="voice_no_speech">Речь не распознана. Попробуйте ещё раз.</string>
 </resources>

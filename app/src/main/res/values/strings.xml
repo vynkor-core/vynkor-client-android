@@ -14,6 +14,9 @@
     <string name="status_connecting">Connecting…</string>
     <string name="status_reconnecting">Reconnecting…</string>
     <string name="status_unreachable_fmt">Host unreachable — %1$s</string>
+    <string name="host_connection_refused">The host refused the connection. Check that Vynkor is running on the host.</string>
+    <string name="host_connection_timed_out">The connection timed out. Check the host address and your network.</string>
+    <string name="host_network_unreachable">No route to the host. Check your network.</string>
     <string name="status_connected">Connected</string>
     <string name="connect_button">Connect</string>
     <string name="disconnect_button">Disconnect</string>
@@ -175,7 +178,7 @@
     <string name="data_clear_history">Clear chat history</string>
     <string name="data_clear_confirm_fmt">Delete %d chats across all hosts? This cannot be undone.</string>
     <string name="data_history_empty">No chats to clear</string>
-    <string name="data_restore_confirm_fmt">Replace everything on this device with the backup?\n\n%d profiles · %d chats · %d projects</string>
+    <string name="data_restore_confirm_fmt">Replace everything on this device with the backup?\n\n%1$d profiles · %2$d chats · %3$d projects</string>
     <string name="data_saved">Backup saved</string>
     <string name="data_restored">Backup restored</string>
     <string name="data_export_failed">Could not save backup</string>
@@ -377,4 +380,18 @@
     <string name="perm_sms_send_subtitle">host may send only after you approve each message</string>
     <string name="perm_call_title">Phone calls</string>
     <string name="perm_call_subtitle">host may dial only after you approve each call</string>
+    <string name="home_greeting">Good day</string>
+    <string name="home_tab">Home</string>
+    <string name="home_chats">Chats</string>
+    <string name="home_voice">Speak to Vynkor</string>
+    <string name="home_link_host">Connect a host</string>
+    <string name="accent_vynkor">Vynkor</string>
+    <string name="accent_wallpaper">Wallpaper colors</string>
+    <string name="home_pair_host">Set up a host</string>
+    <string name="chat_history_empty">No chats yet</string>
+    <string name="voice_preparing">Preparing microphone…</string>
+    <string name="voice_recognizing">Recognizing speech…</string>
+    <string name="voice_ready">Text ready to edit</string>
+    <string name="voice_stop">Stop recording</string>
+    <string name="voice_no_speech">No speech recognized. Try again.</string>
 </resources>

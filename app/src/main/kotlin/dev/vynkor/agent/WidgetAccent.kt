@@ -7,6 +7,8 @@ import dev.vynkor.agent.agent.AppPrefs
 /** Accent color that follows the Appearance -> Accent preference. */
 object WidgetAccent {
     fun color(context: Context): Int = when (AppPrefs.accent(context)) {
+        AppPrefs.ACCENT_WALLPAPER -> ContextCompat.getColor(context, R.color.wallpaper_primary)
+        AppPrefs.ACCENT_BLUE -> ContextCompat.getColor(context, R.color.acc_blue_primary)
         AppPrefs.ACCENT_GREEN -> ContextCompat.getColor(context, R.color.acc_green_primary)
         AppPrefs.ACCENT_PURPLE -> ContextCompat.getColor(context, R.color.acc_purple_primary)
         AppPrefs.ACCENT_ORANGE -> ContextCompat.getColor(context, R.color.acc_orange_primary)
