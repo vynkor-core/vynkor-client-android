@@ -14,9 +14,6 @@
     <string name="status_connecting">Подключение…</string>
     <string name="status_reconnecting">Переподключение…</string>
     <string name="status_unreachable_fmt">Хост недоступен — %1$s</string>
-    <string name="host_connection_refused">Хост отклонил подключение. Проверьте, что Vynkor на хосте запущен.</string>
-    <string name="host_connection_timed_out">Хост не ответил вовремя. Проверьте адрес и подключение к сети.</string>
-    <string name="host_network_unreachable">Нет доступа к сети хоста. Проверьте подключение.</string>
     <string name="status_connected">Подключено</string>
     <string name="connect_button">Подключить</string>
     <string name="disconnect_button">Отключить</string>
@@ -345,6 +342,14 @@
     <string name="wizard_skip_yes">Пропустить</string>
     <string name="wizard_skip_no">Продолжить настройку</string>
     <!-- Android 17 local network + agent chat mode -->
+    <string name="host_err_name_not_found">адрес не найден</string>
+    <string name="host_err_refused">подключение отклонено — запущен ли Vynkor на хосте?</string>
+    <string name="host_err_timed_out">нет ответа — проверьте адрес и сеть</string>
+    <string name="host_err_no_route">нет маршрута — проверьте сеть</string>
+    <string name="host_err_certificate">сертификат не совпадает — привяжите заново</string>
+    <string name="host_err_rejected">хост не принял это устройство — привяжите заново</string>
+    <string name="host_err_bad_address">неверный адрес хоста</string>
+    <string name="host_err_unknown">не удалось подключиться (подробности в «Диагностике»)</string>
     <string name="service_unreachable">Хост недоступен — %1$s</string>
     <string name="local_network_permission_missing">нет разрешения «Устройства поблизости» (локальная сеть) — выдайте его в настройках приложения</string>
     <string name="chat_target_agent">Агент</string>
