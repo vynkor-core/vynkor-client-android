@@ -199,14 +199,7 @@ class AgentService : Service() {
     private fun unreachableReason(raw: String): String = when {
         !AgentPermissions.hasLocalNetwork(this) ->
             getString(R.string.local_network_permission_missing)
-        raw.contains("connection refused", ignoreCase = true) ->
-            getString(R.string.host_connection_refused)
-        raw.contains("timed out", ignoreCase = true) ||
-            raw.contains("timeout", ignoreCase = true) ->
-            getString(R.string.host_connection_timed_out)
-        raw.contains("network is unreachable", ignoreCase = true) ->
-            getString(R.string.host_network_unreachable)
-        else -> raw
+        else -> getString(HostError.classify(raw).reason)
     }
 
     private fun stopAgent() {

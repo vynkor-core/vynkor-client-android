@@ -14,9 +14,6 @@
     <string name="status_connecting">Connecting…</string>
     <string name="status_reconnecting">Reconnecting…</string>
     <string name="status_unreachable_fmt">Host unreachable — %1$s</string>
-    <string name="host_connection_refused">The host refused the connection. Check that Vynkor is running on the host.</string>
-    <string name="host_connection_timed_out">The connection timed out. Check the host address and your network.</string>
-    <string name="host_network_unreachable">No route to the host. Check your network.</string>
     <string name="status_connected">Connected</string>
     <string name="connect_button">Connect</string>
     <string name="disconnect_button">Disconnect</string>
@@ -345,6 +342,14 @@
     <string name="wizard_skip_yes">Skip</string>
     <string name="wizard_skip_no">Continue setup</string>
     <!-- Android 17 local network + agent chat mode -->
+    <string name="host_err_name_not_found">address not found</string>
+    <string name="host_err_refused">connection refused — is Vynkor running on the host?</string>
+    <string name="host_err_timed_out">no answer — check the address and network</string>
+    <string name="host_err_no_route">no route to the host — check your network</string>
+    <string name="host_err_certificate">certificate does not match — pair again</string>
+    <string name="host_err_rejected">the host rejected this device — pair again</string>
+    <string name="host_err_bad_address">invalid host address</string>
+    <string name="host_err_unknown">couldn\'t connect (details in Diagnostics)</string>
     <string name="service_unreachable">Host unreachable — %1$s</string>
     <string name="local_network_permission_missing">no “Nearby devices” (local network) permission — grant it in app settings</string>
     <string name="chat_target_agent">Agent</string>
