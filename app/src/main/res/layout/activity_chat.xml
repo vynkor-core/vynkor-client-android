@@ -73,8 +73,7 @@
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@null"
-                            android:src="@drawable/ic_stat_vynkor"
-                            app:tint="?attr/colorOnSurfaceVariant" />
+                            android:src="@drawable/ic_brand_mark" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -116,8 +115,7 @@
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@null"
-                            android:src="@drawable/ic_stat_vynkor"
-                            app:tint="?attr/colorPrimary" />
+                            android:src="@drawable/ic_brand_mark" />
 
                         <TextView
                             android:id="@+id/welcomeGreeting"

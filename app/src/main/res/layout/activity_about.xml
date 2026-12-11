@@ -33,10 +33,7 @@
                 android:layout_height="72dp"
                 android:layout_marginTop="16dp"
                 android:contentDescription="@null"
-                android:background="@drawable/brand_tile"
-                android:padding="16dp"
-                android:src="@drawable/ic_stat_vynkor"
-                app:tint="?attr/colorOnPrimaryContainer" />
+                android:src="@drawable/ic_brand_mark" />
 
             <TextView
                 style="@style/VynkorScreenHeading"

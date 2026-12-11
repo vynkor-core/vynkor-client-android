@@ -2,6 +2,7 @@ package dev.vynkor.agent
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -27,7 +28,9 @@ class LockActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         binding = ActivityLockBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        applyInsetPadding()
 
         val settings = SecurityStore.get(this)
         if (!settings.enabled) {
