@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brand mark from the desktop Logo (shell.slint): scalloped cookie in
+     primaryContainer with a primary dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M27.60 14.00 L27.18 15.15 L26.09 16.13 L24.82 16.90 L23.86 17.59 L23.51 18.44 L23.70 19.60 L24.06 21.04 L24.13 22.50 L23.62 23.62 L22.50 24.13 L21.04 24.06 L19.60 23.70 L18.44 23.51 L17.59 23.86 L16.90 24.82 L16.13 26.09 L15.15 27.18 L14.00 27.60 L12.85 27.18 L11.87 26.09 L11.10 24.82 L10.41 23.86 L9.56 23.51 L8.40 23.70 L6.96 24.06 L5.50 24.13 L4.38 23.62 L3.87 22.50 L3.94 21.04 L4.30 19.60 L4.49 18.44 L4.14 17.59 L3.18 16.90 L1.91 16.13 L0.82 15.15 L0.40 14.00 L0.82 12.85 L1.91 11.87 L3.18 11.10 L4.14 10.41 L4.49 9.56 L4.30 8.40 L3.94 6.96 L3.87 5.50 L4.38 4.38 L5.50 3.87 L6.96 3.94 L8.40 4.30 L9.56 4.49 L10.41 4.14 L11.10 3.18 L11.87 1.91 L12.85 0.82 L14.00 0.40 L15.15 0.82 L16.13 1.91 L16.90 3.18 L17.59 4.14 L18.44 4.49 L19.60 4.30 L21.04 3.94 L22.50 3.87 L23.62 4.38 L24.13 5.50 L24.06 6.96 L23.70 8.40 L23.51 9.56 L23.86 10.41 L24.82 11.10 L26.09 11.87 L27.18 12.85 Z" />
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M14,8.5a5.5,5.5 0 1,0 0.01,0z" />
+</vector>

@@ -494,7 +494,7 @@ class MainActivity : AppCompatActivity() {
         row.rowIcon.imageTintList = android.content.res.ColorStateList.valueOf(
             com.google.android.material.color.MaterialColors.getColor(
                 row.root,
-                androidx.appcompat.R.attr.colorPrimary,
+                com.google.android.material.R.attr.colorOnSecondaryContainer,
             ),
         )
         row.rowTitle.setText(titleRes)

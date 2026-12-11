@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings row per docs/ui-reference (Claude settings): icon + title
-     [+ gray subtitle], 64dp min height, no chevron. -->
+<!-- Settings row: tonal icon square + title [+ gray subtitle], 64dp min
+     height, no chevron. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/settingsRow"
     android:layout_width="match_parent"
@@ -12,18 +12,21 @@
     android:paddingStart="16dp"
     android:paddingEnd="16dp">
 
+    <!-- Berry: the icon sits in a tonal square, as on desktop cards. -->
     <ImageView
         android:id="@+id/rowIcon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_tonal_square"
         android:contentDescription="@null"
-        app:tint="?attr/colorOnSurfaceVariant"
+        android:padding="9dp"
+        app:tint="?attr/colorOnSecondaryContainer"
         xmlns:app="http://schemas.android.com/apk/res-auto" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
+        android:layout_marginStart="16dp"
         android:layout_weight="1"
         android:orientation="vertical"
         android:paddingTop="12dp"

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -30,7 +31,9 @@ class ProjectChatsActivity : AppCompatActivity() {
         AppPrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityProjectChatsBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        applyInsetPadding()
 
         profileId = intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
         projectId = intent.getStringExtra(EXTRA_PROJECT_ID).orEmpty()
