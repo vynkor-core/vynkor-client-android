@@ -7,12 +7,14 @@ import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.journeyapps.barcodescanner.ScanContract
@@ -118,7 +120,9 @@ class SetupActivity : AppCompatActivity() {
         AppPrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivitySetupBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        applyInsetPadding()
 
         // The wizard only makes sense for a blank slate; otherwise it would
         // fight the normal Hosts management flow.
@@ -217,10 +221,16 @@ class SetupActivity : AppCompatActivity() {
             item.permState.setText(
                 if (granted) R.string.wizard_perm_granted else R.string.wizard_perm_missing,
             )
+            // Every permission is optional: a missing one is an invitation
+            // (primary), not an error; granted ones step back.
             item.permState.setTextColor(
-                ContextCompat.getColor(
-                    this,
-                    if (granted) R.color.primary else R.color.error,
+                MaterialColors.getColor(
+                    item.permState,
+                    if (granted) {
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                    } else {
+                        androidx.appcompat.R.attr.colorPrimary
+                    },
                 ),
             )
             if (!granted) {

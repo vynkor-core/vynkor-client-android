@@ -25,10 +25,7 @@
                 android:layout_height="72dp"
                 android:layout_marginTop="48dp"
                 android:contentDescription="@null"
-                android:background="@drawable/brand_tile"
-                android:padding="16dp"
-                android:src="@drawable/ic_stat_vynkor"
-                app:tint="?attr/colorOnPrimaryContainer" />
+                android:src="@drawable/ic_brand_mark" />
 
             <TextView
                 style="@style/VynkorScreenHeading"
@@ -41,8 +38,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:gravity="center"
                 android:text="@string/setup_welcome_body"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <Space
