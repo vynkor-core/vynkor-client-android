@@ -1,11 +1,17 @@
 package dev.vynkor.agent
 
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.DeviceIdentity
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.PairingPayload
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.TicketExchange
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Shared pairing flow for every entry point that can produce a payload:
@@ -18,7 +24,11 @@ object PairingApplier {
         data class Applied(val profile: HostProfile) : Decision()
         /** Parse failed — [reason] is user-facing (e.g. pairing v1 rejection). */
         data class Rejected(val reason: String) : Decision()
-        /** Valid payload from an external source; the confirm dialog is up. */
+        /**
+         * Valid payload from an external source with the confirm dialog up,
+         * or a ticket link being traded for a credential in the background
+         * (outcome reported by [onApplied] or a toast).
+         */
         data object PendingConfirmation : Decision()
     }
 
@@ -36,24 +46,57 @@ object PairingApplier {
         val profile = when (val parsed = PairingPayload.parseWithReason(raw)) {
             is PairingPayload.Result.Ok -> parsed.profile
             is PairingPayload.Result.Invalid -> return Decision.Rejected(parsed.reason)
+            is PairingPayload.Result.Ticket -> {
+                if (external) {
+                    confirm(activity, parsed.ws, activity.getString(R.string.pair_ticket_device)) {
+                        exchange(activity, parsed, onApplied)
+                    }
+                } else {
+                    exchange(activity, parsed, onApplied)
+                }
+                return Decision.PendingConfirmation
+            }
         }
         if (!external) {
             apply(activity, profile)
             onApplied(profile)
             return Decision.Applied(profile)
         }
+        confirm(activity, profile.hostUrl, profile.deviceId) {
+            apply(activity, profile)
+            onApplied(profile)
+        }
+        return Decision.PendingConfirmation
+    }
+
+    private fun confirm(activity: AppCompatActivity, host: String, device: String, onYes: () -> Unit) {
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.pair_confirm_title)
-            .setMessage(
-                activity.getString(R.string.pair_confirm_message, profile.hostUrl, profile.deviceId),
-            )
-            .setPositiveButton(R.string.pair_confirm_yes) { _, _ ->
-                apply(activity, profile)
-                onApplied(profile)
-            }
+            .setMessage(activity.getString(R.string.pair_confirm_message, host, device))
+            .setPositiveButton(R.string.pair_confirm_yes) { _, _ -> onYes() }
             .setNegativeButton(R.string.pair_confirm_no, null)
             .show()
-        return Decision.PendingConfirmation
+    }
+
+    /** CD-01: trade the single-use ticket at the host, then apply like a scan. */
+    private fun exchange(
+        activity: AppCompatActivity,
+        ticket: PairingPayload.Result.Ticket,
+        onApplied: (HostProfile) -> Unit,
+    ) {
+        activity.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { TicketExchange.consume(ticket) } }
+            result.onSuccess { profile ->
+                apply(activity, profile)
+                onApplied(profile)
+            }.onFailure { e ->
+                Toast.makeText(
+                    activity,
+                    activity.getString(R.string.pair_ticket_failed, e.message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
 
     /**
