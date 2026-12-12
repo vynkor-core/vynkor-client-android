@@ -157,4 +157,33 @@ class PairingPayloadTest {
         assertTrue(profile.id.isNotBlank())
         assertEquals("default", profile.userId)
     }
+
+    // ── CD-01 ticket links: {v, ws, ticket, cert_pem?} ────────────────────
+
+    @Test
+    fun `ticket link parses into a ticket, not a profile`() {
+        val json = """{"v":2,"ws":"ws://100.72.18.61:18888/ws","ticket":"tk-1"}"""
+        val r = PairingPayload.parseWithReason(encodeDeflated(json))
+        assertEquals(PairingPayload.Result.Ticket("ws://100.72.18.61:18888/ws", "tk-1", ""), r)
+        assertNull(PairingPayload.parse(encodeDeflated(json)))
+    }
+
+    @Test
+    fun `ticket link keeps the served cert for pinning`() {
+        val json = """{"v":2,"ws":"wss://h:1/ws","ticket":"t","cert_pem":"pem"}"""
+        val r = PairingPayload.parseWithReason(url(json)) as PairingPayload.Result.Ticket
+        assertEquals("pem", r.certPem)
+    }
+
+    @Test
+    fun `ticket link without ws is rejected`() {
+        val json = """{"v":2,"ticket":"t"}"""
+        assertTrue(PairingPayload.parseWithReason(url(json)) is PairingPayload.Result.Invalid)
+    }
+
+    @Test
+    fun `consume response json becomes a profile`() {
+        val r = PairingPayload.fromPayloadJson(validJson())
+        assertEquals("s3cret", (r as PairingPayload.Result.Ok).profile.deviceSecret)
+    }
 }

@@ -221,6 +221,8 @@
     <string name="pair_confirm_message">Host: %1$s\nDevice ID: %2$s\n\nContinue only if you scanned this QR code yourself or trust its source.</string>
     <string name="pair_confirm_yes">Connect</string>
     <string name="pair_confirm_no">Cancel</string>
+    <string name="pair_ticket_device">new, issued by the host</string>
+    <string name="pair_ticket_failed">Pairing failed: %1$s</string>
 
     <!-- Quick settings tile -->
     <string name="tile_label">vynkor agent</string>
