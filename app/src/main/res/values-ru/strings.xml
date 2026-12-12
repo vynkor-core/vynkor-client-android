@@ -221,6 +221,8 @@
     <string name="pair_confirm_message">Хост: %1$s\nID устройства: %2$s\n\nПродолжайте, только если отсканировали QR сами или доверяете источнику.</string>
     <string name="pair_confirm_yes">Подключиться</string>
     <string name="pair_confirm_no">Отмена</string>
+    <string name="pair_ticket_device">новое, выдаст хост</string>
+    <string name="pair_ticket_failed">Не удалось подключиться: %1$s</string>
 
     <!-- Quick settings tile -->
     <string name="tile_label">vynkor agent</string>

@@ -23,6 +23,12 @@ object PairingPayload {
     sealed class Result {
         data class Ok(val profile: HostProfile) : Result()
         data class Invalid(val reason: String) : Result()
+        /**
+         * CD-01 ticket link (`vyn device pair`): no secrets in the QR, just a
+         * single-use [ticket] the app trades at the host for its own
+         * credential (see [TicketExchange]). [certPem] pins that exchange.
+         */
+        data class Ticket(val ws: String, val ticket: String, val certPem: String) : Result()
     }
 
     fun parse(raw: String): HostProfile? = (parseWithReason(raw) as? Result.Ok)?.profile
@@ -46,13 +52,36 @@ object PairingPayload {
         } catch (_: Exception) {
             return Result.Invalid("payload is not JSON")
         }
-        when (o.optInt("v")) {
-            VERSION -> {}
-            1 -> return Result.Invalid(
-                "pairing v1 rejected — this host shares its master secret; update the host and re-pair"
-            )
-            else -> return Result.Invalid("unsupported pairing version ${o.optInt("v")}")
+        versionError(o)?.let { return it }
+        if (o.has("ticket")) {
+            val ws = o.optString("ws")
+            val ticket = o.optString("ticket")
+            if (ws.isBlank() || ticket.isBlank()) return Result.Invalid("ticket link without ws or ticket")
+            return Result.Ticket(ws, ticket, o.optString("cert_pem"))
         }
+        return profileOf(o)
+    }
+
+    /** The credential document `POST /devices/consume` answers with. */
+    fun fromPayloadJson(json: String): Result {
+        val o = try {
+            JSONObject(json)
+        } catch (_: Exception) {
+            return Result.Invalid("payload is not JSON")
+        }
+        versionError(o)?.let { return it }
+        return profileOf(o)
+    }
+
+    private fun versionError(o: JSONObject): Result.Invalid? = when (o.optInt("v")) {
+        VERSION -> null
+        1 -> Result.Invalid(
+            "pairing v1 rejected — this host shares its master secret; update the host and re-pair"
+        )
+        else -> Result.Invalid("unsupported pairing version ${o.optInt("v")}")
+    }
+
+    private fun profileOf(o: JSONObject): Result {
         if (o.optString("host_url").isBlank() || o.optString("jwt_token").isBlank()) {
             return Result.Invalid("missing host_url or token")
         }
@@ -60,7 +89,6 @@ object PairingPayload {
         if (o.optString("device_secret").isBlank()) {
             return Result.Invalid("payload carries no device secret")
         }
-
         return Result.Ok(
             HostProfile(
                 name = o.optString("name").ifBlank { o.optString("device_id") },

@@ -1,0 +1,75 @@
+package dev.vynkor.agent.agent
+
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** CD-01: trading a single-use ticket for a per-device credential. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TicketExchangeTest {
+
+    private var server: HttpServer? = null
+
+    @After
+    fun stop() {
+        server?.stop(0)
+    }
+
+    private fun serve(status: Int, body: String, seen: StringBuilder = StringBuilder()): Int {
+        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        s.createContext("/devices/consume") { ex ->
+            seen.append(ex.requestMethod).append(' ')
+            seen.append(ex.requestBody.readBytes().toString(Charsets.UTF_8))
+            val bytes = body.toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(status, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        s.start()
+        server = s
+        return s.address.port
+    }
+
+    @Test
+    fun `consume url follows the ws url scheme and authority`() {
+        assertEquals(
+            "http://100.72.18.61:18888/devices/consume",
+            TicketExchange.consumeUrl("ws://100.72.18.61:18888/ws"),
+        )
+        assertEquals("https://h:7431/devices/consume", TicketExchange.consumeUrl("wss://h:7431/ws"))
+    }
+
+    @Test
+    fun `consume posts the ticket and returns the issued profile`() {
+        val seen = StringBuilder()
+        val port = serve(
+            200,
+            """{"v":2,"name":"Pixel","host_url":"ws://127.0.0.1:1/ws","device_id":"pixel-1",
+               "jwt_token":"jwt","device_secret":"sec"}""",
+            seen,
+        )
+        val p = TicketExchange.consume(PairingPayload.Result.Ticket("ws://127.0.0.1:$port/ws", "tk-9", ""))
+        assertEquals("pixel-1", p.deviceId)
+        assertEquals("sec", p.deviceSecret)
+        assertEquals("POST {\"ticket\":\"tk-9\"}", seen.toString())
+    }
+
+    @Test
+    fun `a spent ticket surfaces the host error`() {
+        val port = serve(410, """{"code":410,"message":"ticket expired","retryable":false}""")
+        try {
+            TicketExchange.consume(PairingPayload.Result.Ticket("ws://127.0.0.1:$port/ws", "old", ""))
+            fail("expected failure")
+        } catch (e: TicketExchange.ExchangeException) {
+            assertTrue(e.message!!, e.message!!.contains("ticket expired"))
+        }
+    }
+}
