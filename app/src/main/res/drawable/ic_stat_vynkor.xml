@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- status bar: the mark's outer arcs, white (the system tints it) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="120"
+    android:viewportHeight="120">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,2a10,10 0 1,0 0.01,0z M12,4a8,8 0 1,1 -0.01,0z" />
+        android:pathData="M28,26Q42,70 60,98M92,26Q78,70 60,98"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
