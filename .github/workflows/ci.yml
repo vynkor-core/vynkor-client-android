@@ -101,6 +101,9 @@ jobs:
 
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
+        env:
+          # Robolectric downloads Android SDK jars inside the test JVM, outside Gradle.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2/
         shell: bash
         run: |
           # A Maven Central rate limit can interrupt Robolectric dependency resolution.
