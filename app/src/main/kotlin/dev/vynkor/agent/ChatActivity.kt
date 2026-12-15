@@ -1284,7 +1284,7 @@ class ChatActivity : AppCompatActivity() {
         is dev.vynkor.agent.agent.GoalOutcome.Answer ->
             if (outcome.text.isBlank()) Reply.Error(getString(R.string.agent_goal_empty))
             else Reply.Text(outcome.text)
-        is dev.vynkor.agent.agent.GoalOutcome.NeedsConfirmation -> Reply.Confirm(outcome.goalId, outcome.tool)
+        is dev.vynkor.agent.agent.GoalOutcome.NeedsConfirmation -> Reply.Confirm(outcome.goalId, outcome.tool, outcome.approvalStep)
         is dev.vynkor.agent.agent.GoalOutcome.Declined ->
             Reply.Text(getString(R.string.agent_goal_declined, outcome.detail))
         is dev.vynkor.agent.agent.GoalOutcome.Failed ->
@@ -1310,9 +1310,9 @@ class ChatActivity : AppCompatActivity() {
             // Offline: keep the confirm parked so the next screen asks again
             // instead of the goal stalling host-side forever.
             val agent = AgentHolder.agent ?: run { snack(getString(R.string.not_connected)); return }
-            val taken = ChatRequests.takeConfirm(pending.confirm.goalId) ?: return
+            val taken = ChatRequests.takeConfirm(pending.confirm.goalId, pending.confirm.approvalStep) ?: return
             runRequest(taken.profileId, taken.chatId) {
-                goalReply(AiClient.goalResume(agent, taken.confirm.goalId, approve))
+                goalReply(AiClient.goalResume(agent, taken.confirm.goalId, approve, taken.confirm.approvalStep))
             }
         }
         confirmDialog = MaterialAlertDialogBuilder(this)

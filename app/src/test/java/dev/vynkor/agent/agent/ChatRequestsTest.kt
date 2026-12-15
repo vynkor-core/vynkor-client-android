@@ -38,7 +38,7 @@ class ChatRequestsTest {
     @After
     fun tearDown() {
         ChatRequests.abort()
-        ChatRequests.pendingConfirm?.let { ChatRequests.takeConfirm(it.confirm.goalId) }
+        ChatRequests.pendingConfirm?.let { ChatRequests.takeConfirm(it.confirm.goalId, it.confirm.approvalStep) }
     }
 
     private fun savedChat(): Chat {
@@ -123,6 +123,23 @@ class ChatRequestsTest {
         assertNotNull(ChatRequests.pendingConfirm)
         assertNull(ChatRequests.takeConfirm("other"))
         assertEquals("sms.send", ChatRequests.takeConfirm("g1")!!.confirm.tool)
+        assertNull(ChatRequests.pendingConfirm)
+    }
+
+    @Test
+    fun `stale approval cannot consume a later confirmation for the same goal`() {
+        val chat = savedChat()
+        val first = ChatRequests.Reply.Confirm("g1", "notes.write", approvalStep = 1)
+        val second = first.copy(approvalStep = 3)
+        assertTrue(ChatRequests.start(context, profileId, chat.id, "err") { first })
+        awaitIdle()
+        assertEquals(first, ChatRequests.takeConfirm("g1", 1)?.confirm)
+
+        assertTrue(ChatRequests.start(context, profileId, chat.id, "err") { second })
+        awaitIdle()
+        assertNull(ChatRequests.takeConfirm("g1", 1))
+        assertNull(ChatRequests.takeConfirm("g1"))
+        assertEquals(second, ChatRequests.takeConfirm("g1", 3)?.confirm)
         assertNull(ChatRequests.pendingConfirm)
     }
 }

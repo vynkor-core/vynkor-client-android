@@ -36,7 +36,7 @@ data class AiAgent(
 sealed interface GoalOutcome {
     data class Answer(val text: String) : GoalOutcome
     /** The model picked a tool marked requires_confirmation; host waits for goal_resume. */
-    data class NeedsConfirmation(val goalId: String, val tool: String) : GoalOutcome
+    data class NeedsConfirmation(val goalId: String, val tool: String, val approvalStep: Int? = null) : GoalOutcome
     data class Declined(val detail: String) : GoalOutcome
     data class Failed(val status: String, val detail: String) : GoalOutcome
 }
@@ -165,8 +165,9 @@ object AiClient {
     }
 
     /** Answers a `needs_confirmation` halt: runs (or declines) the pending tool. */
-    fun goalResume(agent: Agent, goalId: String, approve: Boolean): GoalOutcome {
+    fun goalResume(agent: Agent, goalId: String, approve: Boolean, approvalStep: Int? = null): GoalOutcome {
         val params = JSONObject().put("id", goalId).put("approve", approve)
+        approvalStep?.let { params.put("approval_step", it) }
         return parseGoal(request(agent, "goal_resume", params, AGENT_TIMEOUT_MS))
     }
 
@@ -175,7 +176,7 @@ object AiClient {
         val answer = o.optString("final_answer")
         return when (val status = o.optString("status")) {
             "completed" -> GoalOutcome.Answer(answer)
-            "needs_confirmation" -> GoalOutcome.NeedsConfirmation(id, o.optString("pending_tool"))
+            "needs_confirmation" -> GoalOutcome.NeedsConfirmation(id, o.optString("pending_tool"), o.optInt("approval_step").takeIf { it > 0 })
             "declined" -> GoalOutcome.Declined(answer.ifBlank { o.optString("pending_tool") })
             "max_steps_reached" -> GoalOutcome.Failed(status, answer)
             else -> GoalOutcome.Failed(status, o.optString("error").ifBlank { answer })
