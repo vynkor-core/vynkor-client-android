@@ -30,7 +30,7 @@ object ChatRequests {
     sealed interface Reply {
         /** [streamed]: already shown live via [partial] — no typewriter. */
         data class Text(val content: String, val streamed: Boolean = false) : Reply
-        data class Confirm(val goalId: String, val tool: String) : Reply
+        data class Confirm(val goalId: String, val tool: String, val approvalStep: Int? = null) : Reply
         data class Error(val message: String) : Reply
     }
 
@@ -139,8 +139,8 @@ object ChatRequests {
     }
 
     /** Claims the pending confirmation once the user has answered it. */
-    fun takeConfirm(goalId: String): PendingConfirm? =
-        pendingConfirm?.takeIf { it.confirm.goalId == goalId }?.also { pendingConfirm = null }
+    fun takeConfirm(goalId: String, approvalStep: Int? = null): PendingConfirm? =
+        pendingConfirm?.takeIf { it.confirm.goalId == goalId && it.confirm.approvalStep == approvalStep }?.also { pendingConfirm = null }
 
     private fun deliver(app: Context, profileId: String, chatId: String, reply: Reply) {
         if (reply is Reply.Error) EventLog.push("ai", "completion failed: ${reply.message}")
