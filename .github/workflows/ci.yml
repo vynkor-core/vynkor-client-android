@@ -101,7 +101,21 @@ jobs:
 
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        shell: bash
+        run: |
+          # A Maven Central rate limit can interrupt Robolectric dependency resolution.
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          for delay in 20 60 0; do
+            if ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if [[ "$delay" == 0 ]] || ! grep -Eq "repo\\.maven\\.apache\\.org.*status code 429" "$log"; then
+              exit 1
+            fi
+            echo "Maven Central returned HTTP 429. Retrying in $delay seconds."
+            sleep "$delay"
+          done
 
       - name: Upload test reports
         if: failure()
