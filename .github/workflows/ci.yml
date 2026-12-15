@@ -110,8 +110,11 @@ jobs:
             if ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$log"; then
               exit 0
             fi
-            if [[ "$delay" == 0 ]] || ! grep -Eq "repo\\.maven\\.apache\\.org.*status code 429" "$log"; then
+            if [[ "$delay" == 0 ]] || ! grep -Eq '(repo\.maven\.apache\.org|repo1\.maven\.org).*status code 429' "$log"; then
               exit 1
+            fi
+            if grep -Eq 'org/robolectric/nativeruntime-dist-compat/.*status code 429' "$log"; then
+              export VYNKOR_ROBOLECTRIC_REPO1=1
             fi
             echo "Maven Central returned HTTP 429. Retrying in $delay seconds."
             sleep "$delay"
