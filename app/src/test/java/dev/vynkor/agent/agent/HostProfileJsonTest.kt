@@ -76,16 +76,14 @@ class HostProfileJsonTest {
     }
 
     @Test
-    fun `effectiveModel falls back to provider default`() {
-        assertEquals(
-            "claude-sonnet-4-5",
-            HostProfile(aiProvider = "anthropic").effectiveModel(),
-        )
-        assertEquals(
-            "llama3.2",
-            HostProfile(aiProvider = "openai").effectiveModel(),
-        )
-        assertEquals("custom", HostProfile(aiModel = "custom").effectiveModel())
+    fun `model selection follows the current host catalog`() {
+        val default = AiModel("vynkor-ai", "openai", "", "", true)
+        val alternative = default.copy(id = "another", isDefault = false)
+        val legacy = HostProfile(aiModel = "llama3.2")
+        assertEquals("", legacy.hostModel(emptyList()))
+        assertEquals("vynkor-ai", legacy.hostModel(listOf(alternative, default)))
+        assertEquals("another", legacy.hostModel(listOf(alternative)))
+        assertEquals("another", legacy.copy(aiModel = "another").hostModel(listOf(default, alternative)))
     }
 
     @Test

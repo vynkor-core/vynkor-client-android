@@ -62,21 +62,6 @@ object AiClient {
     private const val TITLE_MAX_CHARS = 60
 
     /**
-     * One `ai.chat_completion`. A model the host already knows (listed by
-     * `list_models`) is named by id alone — the host resolves provider,
-     * endpoint and key. The explicit provider/base_url/api_key_env triple is
-     * only for a hand-typed model the host has no record of.
-     */
-    fun chat(
-        agent: Agent,
-        profile: HostProfile,
-        messages: List<Pair<String, String>>,
-        hostModelIds: Set<String> = emptySet(),
-    ): AiReply = ChatStream.parseReply(
-        request(agent, "chat_completion", chatParams(profile, messages, hostModelIds)),
-    )
-
-    /**
      * CD-03: the same completion, streamed. `onDelta` gets text as the model
      * produces it (on this IO thread); `onCancelable` receives a stop hook
      * that ends the host-side generation, after which this returns what
@@ -86,12 +71,11 @@ object AiClient {
         agent: Agent,
         profile: HostProfile,
         messages: List<Pair<String, String>>,
-        hostModelIds: Set<String>,
         onDelta: (String) -> Unit,
         onCancelable: ((() -> Unit)) -> Unit,
     ): AiReply {
         val stream = ChatStream(onDelta)
-        val params = chatParams(profile, messages, hostModelIds)
+        val params = chatParams(profile, messages)
         val id = agent.requestStream(
             "kernel",
             "chat_completion",
@@ -115,25 +99,16 @@ object AiClient {
     private fun chatParams(
         profile: HostProfile,
         messages: List<Pair<String, String>>,
-        hostModelIds: Set<String>,
     ): JSONObject {
         val msgs = JSONArray()
         messages.forEach { (role, content) ->
             msgs.put(JSONObject().put("role", role).put("content", content))
         }
         return JSONObject().apply {
-            val agentId = profile.aiAgent
-            val model = profile.effectiveModel()
-            if (agentId.isNotBlank()) {
-                put("agent_id", agentId)
+            if (profile.aiAgent.isNotBlank()) {
+                put("agent_id", profile.aiAgent)
             } else {
-                put("model", model)
-                val known = model in hostModelIds
-                if (!known && profile.aiApiKeyEnv.isNotBlank()) {
-                    put("provider", profile.aiProvider)
-                    if (profile.effectiveBaseUrl().isNotBlank()) put("base_url", profile.effectiveBaseUrl())
-                    put("api_key_env", profile.aiApiKeyEnv)
-                }
+                put("model", profile.aiModel)
             }
             put("messages", msgs)
             put("max_tokens", 1024)
@@ -171,6 +146,52 @@ object AiClient {
         return parseGoal(request(agent, "goal_resume", params, AGENT_TIMEOUT_MS))
     }
 
+    enum class Decision { ALLOWED, DECLINED, FAILED, PENDING, UNKNOWN }
+    data class Approval(val tool: String, val decision: Decision, val updated: Long)
+    data class ApprovalPage(val entries: List<Approval>, val partial: Boolean)
+
+    /** Project only tool names and outcomes. Never copy arguments or chat text into history. */
+    internal fun decisions(goal: JSONObject): List<Approval> = buildList {
+        val steps = goal.optJSONArray("steps") ?: return@buildList
+        for (i in steps.length() - 1 downTo 0) {
+            val step = steps.optJSONObject(i) ?: continue
+            if (step.optString("kind") != "halt_confirm") continue
+            val tool = step.optJSONObject("detail")?.optString("tool")?.takeIf { it.isNotEmpty() } ?: continue
+            val next = steps.optJSONObject(i + 1)
+            val result = when {
+                i == steps.length() - 1 && goal.optString("status") == "needs_confirmation" &&
+                    goal.optString("pending_tool") == tool -> Decision.PENDING
+                next?.optJSONObject("detail")?.optString("tool") != tool -> Decision.UNKNOWN
+                else -> when (next.optString("kind")) {
+                    "tool_ok" -> Decision.ALLOWED
+                    "tool_error" -> Decision.FAILED
+                    "declined" -> Decision.DECLINED
+                    else -> Decision.UNKNOWN
+                }
+            }
+            add(Approval(tool.filterNot(Char::isISOControl).take(80), result, goal.optLong("updated_at_ms")))
+        }
+    }
+
+    fun recentApprovals(agent: Agent, active: () -> Boolean): ApprovalPage {
+        val goals = request(agent, "goal_list", JSONObject().put("limit", 12), 6000u).getJSONArray("goals")
+        val entries = mutableListOf<Approval>()
+        val deadline = android.os.SystemClock.elapsedRealtime() + 12000
+        var partial = false
+        for (i in 0 until minOf(goals.length(), 12)) {
+            if (!active() || android.os.SystemClock.elapsedRealtime() >= deadline) {
+                partial = true
+                break
+            }
+            val id = goals.optJSONObject(i)?.optString("id").orEmpty()
+            val goal = if (id.isEmpty()) null else runCatching {
+                request(agent, "goal_get", JSONObject().put("id", id), 3500u).optJSONObject("goal")
+            }.getOrNull()
+            if (goal == null || goal.optString("id") != id) partial = true else entries.addAll(decisions(goal))
+        }
+        return ApprovalPage(entries, partial)
+    }
+
     internal fun parseGoal(o: JSONObject): GoalOutcome {
         val id = o.optString("id")
         val answer = o.optString("final_answer")
@@ -189,9 +210,11 @@ object AiClient {
         return buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                val id = o.optString("id")
+                if (id.isBlank()) continue
                 add(
                     AiModel(
-                        id = o.optString("id"),
+                        id = id,
                         provider = o.optString("provider"),
                         baseUrl = o.optString("base_url"),
                         apiKeyEnv = o.optString("api_key_env"),

@@ -50,7 +50,6 @@
     <string name="save_button">Сохранить</string>
     <string name="host_url_required">Укажите URL хоста</string>
     <string name="model_fallback">llama3.2</string>
-    <string name="ai_model_hint">ID модели (например claude-sonnet-5, llama3)</string>
 
     <string name="chats_title">Чаты</string>
     <string name="projects_title">Проекты</string>
@@ -105,7 +104,6 @@
     <string name="welcome_suggest_2">Расскажи шутку</string>
     <string name="welcome_suggest_3">Помоги с кодом</string>
     <string name="model_picker_title">Модель</string>
-    <string name="custom_model">Своя модель…</string>
     <string name="model_switched">Модель: %1$s</string>
     <string name="agent_picker_title">Агент</string>
     <string name="agent_switched">Агент: %1$s</string>
@@ -164,7 +162,8 @@
     <string name="chat_settings_title">Настройки чата</string>
     <string name="chat_behavior_typewriter_hint">Показывать ответ постепенно</string>
     <string name="chat_behavior_haptics_hint">Вибрация при отправке и диктовке</string>
-    <string name="model_not_set">Не задана — используется модель хоста</string>
+    <string name="models_unavailable_hint">На хосте нет доступных моделей</string>
+    <string name="model_not_set">На хосте нет доступных моделей</string>
     <string name="agent_none">Без агента (чистая модель)</string>
     <string name="agents_unavailable_hint">Подключитесь к хосту, чтобы загрузить его агентов</string>
     <string name="about_version_fmt">v%1$s</string>
@@ -406,4 +405,16 @@
     <string name="voice_ready">Текст можно отредактировать</string>
     <string name="voice_stop">Остановить запись</string>
     <string name="voice_no_speech">Речь не распознана. Попробуйте ещё раз.</string>
+    <string name="approval_history">Запросы агента</string>
+    <string name="approval_loading">Загрузка…</string>
+    <string name="approval_refresh">Обновить</string>
+    <string name="approval_unavailable">История запросов недоступна</string>
+    <string name="approval_partial">Часть запросов не загрузилась</string>
+    <string name="approval_scope">Последние 12 задач этого сервера</string>
+    <string name="approval_empty">В последних 12 задачах запросов нет</string>
+    <string name="approval_pending">Ожидает решения</string>
+    <string name="approval_allowed">Разрешено</string>
+    <string name="approval_denied">Отклонено</string>
+    <string name="approval_failed">Разрешено, ошибка действия</string>
+    <string name="approval_unknown">Решение неизвестно</string>
 </resources>

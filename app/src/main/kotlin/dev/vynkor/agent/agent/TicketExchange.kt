@@ -27,15 +27,27 @@ object TicketExchange {
     private const val TIMEOUT_MS = 15_000
     private const val MAX_BODY_BYTES = 256 * 1024
 
-    /** `ws(s)://host:port/...` → `http(s)://host:port/devices/consume`. */
+    private val relayPath = Regex("""(/r/[a-f0-9]{64})/ws""")
+
+    /** Resolve the consume endpoint, keeping the route prefix for a Vynkor relay. */
     fun consumeUrl(ws: String): String {
         val uri = URI(ws.trim())
         val scheme = when (uri.scheme?.lowercase()) {
             "wss", "https" -> "https"
             "ws", "http" -> "http"
-            else -> throw ExchangeException("unsupported host url: $ws")
+            else -> throw ExchangeException("unsupported host URL")
         }
-        val authority = uri.rawAuthority ?: throw ExchangeException("host url has no host: $ws")
+        val authority = uri.rawAuthority ?: throw ExchangeException("host URL has no host")
+        val relay = relayPath.matchEntire(uri.rawPath.orEmpty())
+        if (uri.host.isNullOrBlank() || uri.rawUserInfo != null ||
+            (uri.path.orEmpty().startsWith("/r/") && relay == null)
+        ) throw ExchangeException("invalid pairing host or relay route")
+        if (relay != null) {
+            if (scheme != "https" || uri.rawQuery != null || uri.rawFragment != null) {
+                throw ExchangeException("invalid secure relay URL")
+            }
+            return "$scheme://$authority${relay.groupValues[1]}/devices/consume"
+        }
         return "$scheme://$authority/devices/consume"
     }
 
@@ -43,6 +55,7 @@ object TicketExchange {
         val conn = URL(consumeUrl(ticket.ws)).openConnection() as HttpURLConnection
         try {
             if (conn is HttpsURLConnection && ticket.certPem.isNotBlank()) pin(conn, ticket.certPem)
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS

@@ -11,7 +11,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import dev.vynkor.agent.agent.AiAgent
 import dev.vynkor.agent.agent.AiClient
-import dev.vynkor.agent.agent.AiPresets
+import dev.vynkor.agent.agent.AiModel
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.HostProfile
@@ -30,7 +30,7 @@ class ChatSettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityChatSettingsBinding
     private var profile: HostProfile? = null
-    private var hostModels: List<dev.vynkor.agent.agent.AiModel> = emptyList()
+    private var hostModels: List<AiModel> = emptyList()
     private var hostAgents: List<AiAgent> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,9 +75,7 @@ class ChatSettingsActivity : AppCompatActivity() {
             binding.agentValue.text = getString(R.string.no_profile)
             return
         }
-        val model = active.effectiveModel().ifBlank {
-            hostModels.firstOrNull { it.isDefault }?.id.orEmpty()
-        }
+        val model = active.hostModel(hostModels)
         binding.modelValue.text =
             model.ifBlank { getString(R.string.model_not_set) }
         val agentId = active.aiAgent
@@ -96,8 +94,8 @@ class ChatSettingsActivity : AppCompatActivity() {
                 runCatching { AiClient.listModels(agent) to AiClient.listAgents(agent) }
             }
             result.onSuccess { (models, agents) ->
-                if (models.isNotEmpty()) hostModels = models
-                if (agents.isNotEmpty()) hostAgents = agents
+                hostModels = models
+                hostAgents = agents
                 refreshValues()
             }
         }
@@ -106,51 +104,26 @@ class ChatSettingsActivity : AppCompatActivity() {
     private fun showModelPicker() {
         val active = profile ?: run { snack(R.string.not_connected); return }
         val models = hostModels.map { it.id }
-            .ifEmpty { AiPresets.modelsFor(active.aiProvider) }
-            .ifEmpty { listOf(active.effectiveModel()) }
-        val labels = models + getString(R.string.custom_model)
+        if (models.isEmpty()) {
+            snack(R.string.models_unavailable_hint)
+            return
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.model_picker_title)
             .setSingleChoiceItems(
-                labels.toTypedArray(),
-                models.indexOf(active.effectiveModel()),
+                models.toTypedArray(),
+                models.indexOf(active.hostModel(hostModels)),
             ) { dialog, which ->
                 dialog.dismiss()
-                if (which < models.size) {
-                    saveModel(models[which])
-                } else {
-                    customModelDialog()
-                }
+                saveModel(models[which])
             }
-            .show()
-    }
-
-    private fun customModelDialog() {
-        val active = profile ?: return
-        val input = android.widget.EditText(this).apply {
-            hint = getString(R.string.ai_model_hint)
-            setText(active.aiModel)
-            setSelection(text.length)
-        }
-        val holder = android.widget.FrameLayout(this).apply {
-            val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, 0)
-            addView(input)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.custom_model)
-            .setView(holder)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                saveModel(input.text.toString().trim())
-            }
-            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun saveModel(modelId: String) {
         if (modelId.isBlank()) return
         val active = profile ?: return
-        val updated = active.copy(aiModel = modelId)
+        val updated = active.copy(aiModel = modelId, aiAgent = "")
         profile = updated
         ProfileStore.save(this, updated)
         refreshValues()

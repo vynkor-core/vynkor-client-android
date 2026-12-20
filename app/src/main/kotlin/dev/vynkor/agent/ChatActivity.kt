@@ -48,7 +48,6 @@ import dev.vynkor.agent.agent.AiAgent
 import dev.vynkor.agent.agent.AiClient
 import dev.vynkor.agent.agent.AiException
 import dev.vynkor.agent.agent.AiModel
-import dev.vynkor.agent.agent.AiPresets
 import dev.vynkor.agent.agent.Attachment
 import dev.vynkor.agent.agent.AttachmentStore
 import dev.vynkor.agent.agent.Chat
@@ -299,6 +298,7 @@ class ChatActivity : AppCompatActivity() {
             startActivity(Intent(this, MainActivity::class.java))
         }
 
+        binding.approvalHistory.setOnClickListener { showApprovalHistory() }
         binding.newChat.setOnClickListener {
             loadChat(null)
             historyPanel.close()
@@ -442,14 +442,17 @@ class ChatActivity : AppCompatActivity() {
         val current = ProfileStore.active(this)
         if (current?.id != profile?.id) {
             profile = current
+            hostModels = emptyList()
+            hostAgents = emptyList()
             AgentService.restartIfRunning(this)
             // Different host — its chats have nothing to do with the query.
             searchQuery = ""
             binding.drawerSearch.setText("")
             loadChat(null)
+        } else {
+            profile = current
         }
         refreshModelChip()
-        refreshAgentChip()
         updateHostState()
         refreshChatList()
         updateWelcome()
@@ -499,6 +502,7 @@ class ChatActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        approvalHistoryDialog?.dismiss()
         super.onStop()
         dictation.leaveComposer()
     }
@@ -562,9 +566,7 @@ class ChatActivity : AppCompatActivity() {
             active == null -> null
             active.usesAgent -> getString(R.string.chat_target_agent)
             else -> {
-                val model = active.effectiveModel().ifBlank {
-                    hostModels.firstOrNull { it.isDefault }?.id.orEmpty()
-                }
+                val model = active.hostModel(hostModels)
                 val agentId = active.aiAgent
                 val name = if (agentId.isBlank()) null
                 else hostAgents.firstOrNull { it.id == agentId }?.name ?: agentId
@@ -578,15 +580,16 @@ class ChatActivity : AppCompatActivity() {
     /** Pull the host's model/agent lists (list_models/list_agents). */
     private fun refreshHostAi() {
         val agent = AgentHolder.agent ?: return
+        val profileId = profile?.id ?: return
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { AiClient.listModels(agent) to AiClient.listAgents(agent) }
             }
+            if (profile?.id != profileId || AgentHolder.agent !== agent) return@launch
             result.onSuccess { (models, agents) ->
-                if (models.isNotEmpty()) hostModels = models
-                if (agents.isNotEmpty()) hostAgents = agents
+                hostModels = models
+                hostAgents = agents
                 refreshModelChip()
-                refreshAgentChip()
             }.onFailure { e ->
                 // R-24: silent getOrDefault left the user staring at stale/empty
                 // lists with no hint why.
@@ -672,6 +675,8 @@ class ChatActivity : AppCompatActivity() {
     private fun switchHost(profileId: String) {
         ProfileStore.setActive(this, profileId)
         profile = ProfileStore.active(this)
+        hostModels = emptyList()
+        hostAgents = emptyList()
         // One RESTART instead of stop()+start(): the two separate commands
         // raced (stopSelf() from the first could tear down the service the
         // second one was about to use).
@@ -1210,7 +1215,7 @@ class ChatActivity : AppCompatActivity() {
         if (AgentHolder.agent == null) return getString(R.string.not_connected)
         // Agent mode needs nothing local; model mode needs a model (or an ai
         // profile) — the key lives on the host.
-        return if (!active.usesAgent && active.aiAgent.isBlank() && active.effectiveModel().isBlank()) {
+        return if (!active.usesAgent && active.aiAgent.isBlank() && active.hostModel(hostModels).isBlank()) {
             getString(R.string.ai_not_configured)
         } else {
             null
@@ -1257,9 +1262,8 @@ class ChatActivity : AppCompatActivity() {
         // the generation host-side instead of just hiding the reply
         val reply = AiClient.chatStream(
             agent,
-            active,
+            active.copy(aiModel = active.hostModel(hostModels)),
             messages,
-            hostModels.map { it.id }.toSet(),
             onDelta = { ChatRequests.appendPartial(active.id, target.id, it) },
             onCancelable = ChatRequests::setCancelHook,
         )
@@ -1322,6 +1326,64 @@ class ChatActivity : AppCompatActivity() {
             .setPositiveButton(R.string.agent_confirm_allow) { _, _ -> resume(true) }
             .setNegativeButton(R.string.agent_confirm_deny) { _, _ -> resume(false) }
             .show()
+    }
+
+    private var approvalHistoryDialog: androidx.appcompat.app.AlertDialog? = null
+
+    private fun showApprovalHistory() {
+        val agent = AgentHolder.agent
+        val host = profile?.id
+        if (agent == null || host == null || !AgentHolder.connectionState.value) {
+            snack(getString(R.string.not_connected))
+            return
+        }
+        approvalHistoryDialog?.dismiss()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.approval_history)
+            .setMessage(R.string.approval_loading)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.approval_refresh) { _, _ -> showApprovalHistory() }
+            .show()
+        approvalHistoryDialog = dialog
+        val job = lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AiClient.recentApprovals(agent) { isActive && AgentHolder.agent === agent } }
+            }
+            if (!dialog.isShowing || profile?.id != host || AgentHolder.agent !== agent) {
+                dialog.dismiss()
+                return@launch
+            }
+            val page = result.getOrNull()
+            if (page == null) {
+                dialog.setMessage(getString(R.string.approval_unavailable))
+                return@launch
+            }
+            val header = getString(when {
+                page.partial -> R.string.approval_partial
+                page.entries.isEmpty() -> R.string.approval_empty
+                else -> R.string.approval_scope
+            })
+            val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+            dialog.setMessage(buildString {
+                append(header)
+                for (entry in page.entries) {
+                    val label = when (entry.decision) {
+                        AiClient.Decision.PENDING -> R.string.approval_pending
+                        AiClient.Decision.DECLINED -> R.string.approval_denied
+                        AiClient.Decision.ALLOWED -> R.string.approval_allowed
+                        AiClient.Decision.FAILED -> R.string.approval_failed
+                        AiClient.Decision.UNKNOWN -> R.string.approval_unknown
+                    }
+                    append("\n\n").append(getString(label))
+                    if (entry.updated > 0) append(" · ").append(format.format(java.util.Date(entry.updated)))
+                    append("\n").append(entry.tool)
+                }
+            })
+        }
+        dialog.setOnDismissListener {
+            job.cancel()
+            if (approvalHistoryDialog === dialog) approvalHistoryDialog = null
+        }
     }
 
     private var confirmDialog: androidx.appcompat.app.AlertDialog? = null
@@ -1638,60 +1700,23 @@ class ChatActivity : AppCompatActivity() {
     private fun showModelPicker() {
         val active = profile ?: return
         val models = hostModels.map { it.id }
-            .ifEmpty { AiPresets.modelsFor(active.aiProvider) }
-            .ifEmpty { listOf(active.effectiveModel()) }
-            .filter { it.isNotBlank() }
         val agentLabel = "${getString(R.string.chat_target_agent)} — ${getString(R.string.chat_target_agent_hint)}"
-        val labels = listOf(agentLabel) + models + getString(R.string.custom_model)
-        val checked = if (active.usesAgent) 0 else models.indexOf(active.effectiveModel()).let { if (it < 0) -1 else it + 1 }
+        val labels = listOf(agentLabel) + models
+        val checked = if (active.usesAgent) 0
+            else models.indexOf(active.hostModel(hostModels)).let { if (it < 0) -1 else it + 1 }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.model_picker_title)
             .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
                 dialog.dismiss()
-                when {
-                    which == 0 -> saveTarget(HostProfile.CHAT_TARGET_AGENT, null)
-                    which <= models.size -> saveModel(models[which - 1])
-                    else -> customModelDialog()
-                }
+                val updated = if (which == 0) active.copy(chatTarget = HostProfile.CHAT_TARGET_AGENT)
+                    else active.copy(chatTarget = HostProfile.CHAT_TARGET_AI, aiModel = models[which - 1], aiAgent = "")
+                profile = updated
+                ProfileStore.save(this, updated)
+                refreshModelChip()
+                val label = if (updated.usesAgent) getString(R.string.chat_target_agent) else updated.aiModel
+                snack(getString(R.string.model_switched, label), Snackbar.LENGTH_SHORT)
             }
             .show()
-    }
-
-    private fun customModelDialog() {
-        val active = profile ?: return
-        val input = EditText(this).apply {
-            hint = getString(R.string.ai_model_hint)
-            setText(active.aiModel)
-            setSelection(text.length)
-        }
-        val holder = FrameLayout(this).apply {
-            val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, 0)
-            addView(input)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.custom_model)
-            .setView(holder)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                saveModel(input.text.toString().trim())
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun saveModel(modelId: String) {
-        if (modelId.isBlank()) return
-        saveTarget(HostProfile.CHAT_TARGET_AI, modelId)
-    }
-
-    private fun saveTarget(target: String, modelId: String?) {
-        val active = profile ?: return
-        val updated = active.copy(chatTarget = target, aiModel = modelId ?: active.aiModel)
-        profile = updated
-        ProfileStore.save(this, updated)
-        refreshModelChip()
-        val label = if (target == HostProfile.CHAT_TARGET_AGENT) getString(R.string.chat_target_agent) else modelId.orEmpty()
-        snack(getString(R.string.model_switched, label), Snackbar.LENGTH_SHORT)
     }
 
     // ------------------------------------------------------- message actions

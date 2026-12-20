@@ -45,6 +45,20 @@ class TicketExchangeTest {
             TicketExchange.consumeUrl("ws://100.72.18.61:18888/ws"),
         )
         assertEquals("https://h:7431/devices/consume", TicketExchange.consumeUrl("wss://h:7431/ws"))
+        val route = "/r/${"a".repeat(64)}"
+        assertEquals(
+            "https://relay.example$route/devices/consume",
+            TicketExchange.consumeUrl("wss://relay.example$route/ws"),
+        )
+    }
+
+    @Test
+    fun `invalid relay routes never fall back to direct ticket exchange`() {
+        val route = "/r/${"a".repeat(64)}/ws"
+        for (url in listOf("ws://example.org$route", "wss://example.org/r/bad/ws",
+            "wss://example.org$route?x=1", "wss://user@example.org$route")) {
+            assertTrue(runCatching { TicketExchange.consumeUrl(url) }.isFailure)
+        }
     }
 
     @Test
