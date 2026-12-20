@@ -397,6 +397,15 @@
                 app:icon="@drawable/ic_add"
                 app:iconTint="?attr/colorOnPrimaryContainer" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/approvalHistory"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:text="@string/approval_history"
+                app:icon="@drawable/ic_bell" />
+
             <!-- Search across chat titles AND message contents; filters the
                  list below. Filled pill so it reads as the drawer's main tool. -->
             <com.google.android.material.textfield.TextInputLayout

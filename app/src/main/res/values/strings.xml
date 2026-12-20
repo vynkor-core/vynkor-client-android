@@ -50,7 +50,6 @@
     <string name="save_button">Save</string>
     <string name="host_url_required">Host URL is required</string>
     <string name="model_fallback">llama3.2</string>
-    <string name="ai_model_hint">Model id (e.g. claude-sonnet-5, llama3)</string>
 
     <string name="chats_title">Chats</string>
     <string name="projects_title">Projects</string>
@@ -105,7 +104,6 @@
     <string name="welcome_suggest_2">Tell me a joke</string>
     <string name="welcome_suggest_3">Help me with code</string>
     <string name="model_picker_title">Model</string>
-    <string name="custom_model">Custom model…</string>
     <string name="model_switched">Model: %1$s</string>
     <string name="agent_picker_title">Agent</string>
     <string name="agent_switched">Agent: %1$s</string>
@@ -164,7 +162,8 @@
     <string name="chat_settings_title">Chat settings</string>
     <string name="chat_behavior_typewriter_hint">Reveal replies progressively</string>
     <string name="chat_behavior_haptics_hint">Vibrate on send and dictation</string>
-    <string name="model_not_set">Not set — host default is used</string>
+    <string name="models_unavailable_hint">The host has no available models</string>
+    <string name="model_not_set">The host has no available models</string>
     <string name="agent_none">No agent (raw model)</string>
     <string name="agents_unavailable_hint">Connect to a host to load its agent list</string>
     <string name="about_version_fmt">v%1$s</string>
@@ -406,4 +405,16 @@
     <string name="voice_ready">Text ready to edit</string>
     <string name="voice_stop">Stop recording</string>
     <string name="voice_no_speech">No speech recognized. Try again.</string>
+    <string name="approval_history">Agent approvals</string>
+    <string name="approval_loading">Loading…</string>
+    <string name="approval_refresh">Refresh</string>
+    <string name="approval_unavailable">Approval history is unavailable</string>
+    <string name="approval_partial">Some requests could not be loaded</string>
+    <string name="approval_scope">Last 12 tasks on this host</string>
+    <string name="approval_empty">No approvals in the last 12 tasks</string>
+    <string name="approval_pending">Awaiting approval</string>
+    <string name="approval_allowed">Allowed</string>
+    <string name="approval_denied">Declined</string>
+    <string name="approval_failed">Allowed, action failed</string>
+    <string name="approval_unknown">Decision unknown</string>
 </resources>

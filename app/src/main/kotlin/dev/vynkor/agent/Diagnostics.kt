@@ -38,7 +38,7 @@ object Diagnostics {
             appendLn("url: ${active.hostUrl}")
             appendLn("device_id: ${active.deviceId}")
             appendLn("jwt: ${present(active.jwtToken)}  secret: ${present(active.deviceSecret)}  cert pinned: ${active.certPem.isNotBlank()}")
-            appendLn("chat: ${if (active.usesAgent) "host agent plugin" else "ai model"}  model: ${active.effectiveModel().ifBlank { "-" }}  ai profile: ${active.aiAgent.ifBlank { "-" }}")
+            appendLn("chat: ${if (active.usesAgent) "host agent plugin" else "ai model"}  model: ${active.aiModel.ifBlank { "-" }}  ai profile: ${active.aiAgent.ifBlank { "-" }}")
         }
         appendLn()
 

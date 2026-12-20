@@ -53,8 +53,10 @@ data class HostProfile(
         put("chat_target", chatTarget)
     }
 
-    fun effectiveModel(): String =
-        aiModel.ifBlank { DEFAULT_MODEL_BY_PROVIDER[aiProvider] ?: "" }
+    fun hostModel(models: List<AiModel>): String =
+        models.firstOrNull { it.id == aiModel }?.id
+            ?: models.firstOrNull { it.isDefault }?.id
+            ?: models.singleOrNull()?.id.orEmpty()
 
     // №53: no synthetic default — `http://localhost:11434` on a phone pointed
     // at itself and masked misconfiguration. Blank means "unset"; the host
@@ -64,11 +66,6 @@ data class HostProfile(
     companion object {
         const val CHAT_TARGET_AGENT = "agent"
         const val CHAT_TARGET_AI = "ai"
-
-        val DEFAULT_MODEL_BY_PROVIDER: Map<String, String> = mapOf(
-            "openai" to "llama3.2",
-            "anthropic" to "claude-sonnet-4-5",
-        )
 
         fun fromJson(o: JSONObject): HostProfile = HostProfile(
             id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
