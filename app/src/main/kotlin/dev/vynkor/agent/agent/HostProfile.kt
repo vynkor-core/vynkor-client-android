@@ -18,6 +18,8 @@ data class HostProfile(
     val hostUrl: String = "",
     val deviceId: String = "",
     val jwtToken: String = "",
+    val refreshToken: String = "",
+    val renewAtMs: Long = 0,
     val deviceSecret: String = "",
     val certPem: String = "",
     val userId: String = "default",
@@ -42,6 +44,10 @@ data class HostProfile(
         put("host_url", hostUrl)
         put("device_id", deviceId)
         put("jwt_token", jwtToken)
+        if (refreshToken.isNotEmpty()) {
+            put("refresh_token", refreshToken)
+            put("renew_at_ms", renewAtMs)
+        }
         put("device_secret", deviceSecret)
         put("cert_pem", certPem)
         put("user_id", userId)
@@ -73,6 +79,8 @@ data class HostProfile(
             hostUrl = o.optString("host_url"),
             deviceId = o.optString("device_id"),
             jwtToken = o.optString("jwt_token"),
+            refreshToken = o.optString("refresh_token"),
+            renewAtMs = o.optLong("renew_at_ms"),
             // E-01 migration: pre-E-01 stores kept the (master!) secret under
             // "jwt_secret" — read it as the device secret so old profiles keep
             // connecting; a v2 re-pair overwrites it with the real credential

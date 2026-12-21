@@ -2,6 +2,7 @@ package dev.vynkor.agent.agent
 
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -85,5 +86,20 @@ class TicketExchangeTest {
         } catch (e: TicketExchange.ExchangeException) {
             assertTrue(e.message!!, e.message!!.contains("ticket expired"))
         }
+    }
+
+    @Test
+    fun `a renewable session stays bound to the original host and device`() {
+        val profile = HostProfile(hostUrl = "wss://cloud.vynkor.win/ws", deviceId = "pixel", deviceSecret = "secret")
+        val reply = JSONObject().put("device_id", "pixel").put("jwt_token", "access")
+            .put("refresh_token", "a".repeat(64)).put("expires_in", 900).put("host_url", "wss://other/ws")
+        val before = System.currentTimeMillis()
+        val fresh = TicketExchange.session(profile, reply)
+        assertEquals(profile.hostUrl, fresh.hostUrl)
+        assertEquals(profile.deviceSecret, fresh.deviceSecret)
+        assertTrue(fresh.renewAtMs in (before + 720000)..(System.currentTimeMillis() + 720000))
+        assertEquals(fresh, HostProfile.fromJson(fresh.toJson()))
+        assertTrue(runCatching { TicketExchange.session(profile, reply.put("device_id", "other")) }.isFailure)
+        assertTrue(runCatching { TicketExchange.renew(fresh.copy(hostUrl = "ws://localhost/ws")) }.isFailure)
     }
 }

@@ -125,7 +125,7 @@ class ChatSettingsActivity : AppCompatActivity() {
         val active = profile ?: return
         val updated = active.copy(aiModel = modelId, aiAgent = "")
         profile = updated
-        ProfileStore.save(this, updated)
+        ProfileStore.saveChatSettings(this, updated)
         refreshValues()
         Toast.makeText(this, getString(R.string.model_switched, modelId), Toast.LENGTH_SHORT).show()
     }
@@ -147,7 +147,7 @@ class ChatSettingsActivity : AppCompatActivity() {
                 dialog.dismiss()
                 val updated = active.copy(aiAgent = ids[which])
                 profile = updated
-                ProfileStore.save(this, updated)
+                ProfileStore.saveChatSettings(this, updated)
                 refreshValues()
             }
             .show()

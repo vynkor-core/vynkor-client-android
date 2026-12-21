@@ -117,6 +117,8 @@ object PairingApplier {
             name = profile.name.ifBlank { existing.name },
             hostUrl = profile.hostUrl,
             jwtToken = profile.jwtToken,
+            refreshToken = profile.refreshToken,
+            renewAtMs = profile.renewAtMs,
             deviceSecret = profile.deviceSecret,
             certPem = profile.certPem,
         ) ?: profile.copy(deviceId = deviceId)
