@@ -53,6 +53,12 @@ object ProfileStore {
         prefs(context).edit().putString(KEY_ACTIVE, id).apply()
     }
 
+    fun saveChatSettings(context: Context, profile: HostProfile) {
+        val current = list(context).firstOrNull { it.id == profile.id } ?: return
+        save(context, current.copy(aiModel = profile.aiModel, aiAgent = profile.aiAgent,
+            chatTarget = profile.chatTarget))
+    }
+
     fun save(context: Context, profile: HostProfile) {
         val list = load(context).toMutableList()
         val idx = list.indexOfFirst { it.id == profile.id }

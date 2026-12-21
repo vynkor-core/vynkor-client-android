@@ -1,6 +1,7 @@
 package dev.vynkor.agent.agent
 
 import android.app.Notification
+import kotlinx.coroutines.*
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -42,6 +43,37 @@ import java.util.concurrent.Executors
 /** Foreground service holding the agent connection. One per active host. */
 class AgentService : Service() {
     private var agent: Agent? = null
+    private var renewal: Job? = null
+
+    private fun scheduleRenewal(profileId: String) {
+        renewal?.cancel()
+        renewal = CoroutineScope(Dispatchers.Main.immediate).launch {
+            while (isActive) {
+                val saved = ProfileStore.active(this@AgentService) ?: break
+                if (saved.id != profileId || saved.refreshToken.isEmpty()) break
+                val wait = saved.renewAtMs - System.currentTimeMillis()
+                if (wait > 0) {
+                    delay(minOf(wait, 60_000L))
+                    continue
+                }
+                // Finish a rotation even if the user switches hosts during the POST.
+                val fresh = withContext(NonCancellable) {
+                    val result = withContext(Dispatchers.IO) { runCatching { TicketExchange.renew(saved) }.getOrNull() }
+                    val current = ProfileStore.list(this@AgentService).firstOrNull { it.id == profileId }
+                    if (result != null && current != null && current.refreshToken == saved.refreshToken &&
+                        current.hostUrl == saved.hostUrl && current.deviceId == saved.deviceId) {
+                        ProfileStore.save(this@AgentService, current.copy(jwtToken = result.jwtToken,
+                            refreshToken = result.refreshToken, renewAtMs = result.renewAtMs))
+                        if (ProfileStore.active(this@AgentService)?.id == profileId) {
+                            agent?.updateAccessToken(result.jwtToken)
+                        }
+                    }
+                    result
+                }
+                if (fresh == null) delay(60_000L)
+            }
+        }
+    }
 
     @Volatile
     private var sink: SpeakerSinkImpl? = null
@@ -181,6 +213,7 @@ class AgentService : Service() {
         AgentHolder.agent = a
         AgentHolder.micSession = micSession
         a.start()
+        scheduleRenewal(profile.id)
 
         batteryEvents = BatteryEventSource(this) { level, charging ->
             a.pushBatteryStatus(level, charging)
@@ -203,6 +236,8 @@ class AgentService : Service() {
     }
 
     private fun stopAgent() {
+        renewal?.cancel()
+        renewal = null
         val stopping = agent
         // Captured now: startAgent() (RESTART) installs a fresh sink before
         // the cleanup below runs, and must not have it released.

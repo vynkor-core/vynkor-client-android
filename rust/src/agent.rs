@@ -96,6 +96,7 @@ pub struct Outbound {
 #[derive(uniffi::Object)]
 pub struct Agent {
     config: AgentConfig,
+    current_jwt: Mutex<String>,
     state: Mutex<AgentState>,
     shutdown: AtomicBool,
     stop_tx: Mutex<Option<watch::Sender<bool>>>,
@@ -139,11 +140,17 @@ pub struct Agent {
 
 #[uniffi::export]
 impl Agent {
+    /// Reconnect with fresh credentials without interrupting live audio or chat.
+    pub fn update_access_token(&self, token: String) {
+        *lock(&self.current_jwt) = token;
+    }
+
     #[uniffi::constructor]
     pub fn new(config: AgentConfig) -> Self {
         init_tracing();
         let (prod, cons) = RingBuffer::new(2_000_000);
         Self {
+            current_jwt: Mutex::new(config.jwt_token.clone()),
             config,
             state: Mutex::new(AgentState::Stopped),
             shutdown: AtomicBool::new(false),
@@ -595,7 +602,7 @@ impl Agent {
         RegisterParams {
             device_id: self.config.device_id.clone(),
             caps: self.config.capabilities.clone(),
-            jwt_token: self.config.jwt_token.clone(),
+            jwt_token: lock(&self.current_jwt).clone(),
             device_secret: (!self.config.device_secret.is_empty())
                 .then(|| self.config.device_secret.clone()),
             cert_pem: (!self.config.cert_pem.is_empty()).then(|| self.config.cert_pem.clone()),

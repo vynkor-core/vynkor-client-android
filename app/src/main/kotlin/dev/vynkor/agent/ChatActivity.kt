@@ -1711,7 +1711,7 @@ class ChatActivity : AppCompatActivity() {
                 val updated = if (which == 0) active.copy(chatTarget = HostProfile.CHAT_TARGET_AGENT)
                     else active.copy(chatTarget = HostProfile.CHAT_TARGET_AI, aiModel = models[which - 1], aiAgent = "")
                 profile = updated
-                ProfileStore.save(this, updated)
+                ProfileStore.saveChatSettings(this, updated)
                 refreshModelChip()
                 val label = if (updated.usesAgent) getString(R.string.chat_target_agent) else updated.aiModel
                 snack(getString(R.string.model_switched, label), Snackbar.LENGTH_SHORT)

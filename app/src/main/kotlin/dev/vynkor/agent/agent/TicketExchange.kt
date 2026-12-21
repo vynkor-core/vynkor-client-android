@@ -52,16 +52,48 @@ object TicketExchange {
     }
 
     fun consume(ticket: PairingPayload.Result.Ticket): HostProfile {
-        val conn = URL(consumeUrl(ticket.ws)).openConnection() as HttpURLConnection
+        val body = JSONObject().put("ticket", ticket.ticket)
+        val secure = consumeUrl(ticket.ws).startsWith("https://")
+        if (secure) body.put("renewable", true)
+        val text = post(ticket.ws, ticket.certPem, body)
+        val profile = when (val r = PairingPayload.fromPayloadJson(text)) {
+            is PairingPayload.Result.Ok -> r.profile
+            is PairingPayload.Result.Invalid -> throw ExchangeException(r.reason)
+            is PairingPayload.Result.Ticket -> throw ExchangeException("host answered with another ticket")
+        }
+        if (!secure || !JSONObject(text).has("refresh_token")) return profile
+        // Bind the long-lived credential to the original TLS endpoint, including relay route.
+        return session(profile.copy(hostUrl = ticket.ws, certPem = ticket.certPem), JSONObject(text))
+    }
+
+    internal fun session(profile: HostProfile, reply: JSONObject): HostProfile {
+        val access = reply.optString("jwt_token")
+        val refresh = reply.optString("refresh_token")
+        val ttl = reply.optLong("expires_in")
+        if (profile.deviceId.isBlank() || reply.optString("device_id") != profile.deviceId ||
+            access.isBlank() || !refresh.matches(Regex("[0-9a-f]{64}")) || ttl !in 60L..86400L
+        ) throw ExchangeException("invalid session response")
+        return profile.copy(jwtToken = access, refreshToken = refresh,
+            renewAtMs = System.currentTimeMillis() + ttl * 800L)
+    }
+
+    fun renew(profile: HostProfile): HostProfile {
+        require(consumeUrl(profile.hostUrl).startsWith("https://") && profile.refreshToken.isNotBlank())
+        val body = JSONObject().put("device_id", profile.deviceId).put("refresh_token", profile.refreshToken)
+        return session(profile, JSONObject(post(profile.hostUrl, profile.certPem, body)))
+    }
+
+    private fun post(ws: String, cert: String, request: JSONObject): String {
+        val conn = URL(consumeUrl(ws)).openConnection() as HttpURLConnection
         try {
-            if (conn is HttpsURLConnection && ticket.certPem.isNotBlank()) pin(conn, ticket.certPem)
+            if (conn is HttpsURLConnection && cert.isNotBlank()) pin(conn, cert)
             conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
-            val body = JSONObject().put("ticket", ticket.ticket).toString()
+            val body = request.toString()
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
             val text = readCapped(if (status in 200..299) conn.inputStream else conn.errorStream)
@@ -70,11 +102,7 @@ object TicketExchange {
                     ?.ifBlank { null } ?: "HTTP $status"
                 throw ExchangeException("host refused the ticket: $reason")
             }
-            return when (val r = PairingPayload.fromPayloadJson(text)) {
-                is PairingPayload.Result.Ok -> r.profile
-                is PairingPayload.Result.Invalid -> throw ExchangeException(r.reason)
-                is PairingPayload.Result.Ticket -> throw ExchangeException("host answered with another ticket")
-            }
+            return text
         } catch (e: ExchangeException) {
             throw e
         } catch (e: Exception) {
