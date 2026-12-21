@@ -417,4 +417,17 @@
     <string name="approval_denied">Declined</string>
     <string name="approval_failed">Allowed, action failed</string>
     <string name="approval_unknown">Decision unknown</string>
+    <string name="cloud_title">Vynkor Account</string>
+    <string name="cloud_signin">Sign in to view linked devices</string>
+    <string name="cloud_loading">Connecting…</string>
+    <string name="cloud_waiting">Confirm in your browser, then return here.</string>
+    <string name="cloud_devices">Signed-in devices</string>
+    <string name="cloud_current"> · this phone</string>
+    <string name="cloud_manage">Manage</string>
+    <string name="cloud_logout">Sign out</string>
+    <string name="cloud_expired">Sign-in expired or cancelled.</string>
+    <string name="cloud_error">Could not reach Vynkor Cloud.</string>
+    <string name="cloud_connect"> · connect</string>
+    <string name="cloud_compare">Check that code %1$s matches the notification on your computer before approving.</string>
+    <string name="cloud_declined">Request declined or expired.</string>
 </resources>
