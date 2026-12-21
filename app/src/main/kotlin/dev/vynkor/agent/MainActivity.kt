@@ -163,7 +163,11 @@ class MainActivity : AppCompatActivity() {
         val active = ProfileStore.active(this)
         binding.activeName.text =
             active?.name?.ifBlank { getString(R.string.unnamed_profile) } ?: getString(R.string.no_profile)
-        binding.activeHost.text = active?.hostUrl ?: ""
+        binding.activeHost.text = active?.let {
+            if (it.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
+                if (it.certPem.isNotBlank()) getString(R.string.private_relay) else "relay.vynkor.win"
+            } else it.hostUrl
+        }.orEmpty()
         binding.rowCloud.rowSubtitle.text = cloud.subtitle()
         binding.rowHosts.rowSubtitle.text = getString(R.string.hosts_count_fmt, ProfileStore.list(this).size)
         binding.rowNotifications.rowSubtitle.text = notificationSubtitle()

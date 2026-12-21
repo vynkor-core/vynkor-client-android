@@ -128,7 +128,11 @@ object PairingApplier {
 
     /** Host identity for re-pair matching: scheme-less host:port. */
     internal fun sameHost(a: String, b: String): Boolean {
-        fun key(u: String) = u.trim().substringAfter("://").substringBefore('/').lowercase()
+        fun key(u: String): String {
+            val address = u.trim().substringAfter("://")
+            val route = address.substringAfter('/', "")
+            return address.substringBefore('/').lowercase() + if (route.startsWith("r/")) "/$route" else ""
+        }
         return key(a) == key(b)
     }
 }

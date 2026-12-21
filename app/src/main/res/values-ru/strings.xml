@@ -422,12 +422,14 @@
     <string name="cloud_loading">Подключение…</string>
     <string name="cloud_waiting">Подтвердите вход в браузере и вернитесь в приложение.</string>
     <string name="cloud_devices">Устройства в аккаунте</string>
-    <string name="cloud_current"> · этот телефон</string>
+    <string name="cloud_current">\u00a0· этот телефон</string>
     <string name="cloud_manage">Управление</string>
     <string name="cloud_logout">Выйти</string>
     <string name="cloud_expired">Вход отменён или время истекло.</string>
     <string name="cloud_error">Не удалось связаться с Vynkor Cloud.</string>
-    <string name="cloud_connect"> · подключиться</string>
+    <string name="cloud_connect">\u00a0· подключиться</string>
     <string name="cloud_compare">Сверьте код %1$s с уведомлением на компьютере и подтвердите подключение.</string>
     <string name="cloud_declined">Запрос отклонён или время истекло.</string>
+    <string name="private_relay">Relay · шифрование до компьютера</string>
+    <string name="managed_by_host">Обновляется автоматически</string>
 </resources>
