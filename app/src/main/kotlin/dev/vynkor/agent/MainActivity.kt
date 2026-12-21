@@ -175,6 +175,11 @@ class MainActivity : AppCompatActivity() {
         binding.rowAppearance.rowSubtitle.text = themeSubtitle()
         binding.rowChat.rowSubtitle.text = chatBehaviorSubtitle()
         binding.rowSecurity.rowSubtitle.text = securitySubtitle()
+        listOf(binding.rowCloud, binding.rowHosts, binding.rowNotifications, binding.rowCaps,
+            binding.rowAppearance, binding.rowLanguage, binding.rowChat, binding.rowSecurity,
+            binding.rowNotifLook).forEach { row ->
+            row.rowSubtitle.visibility = if (row.rowSubtitle.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
     }
 
     private fun notificationSubtitle(): String {
