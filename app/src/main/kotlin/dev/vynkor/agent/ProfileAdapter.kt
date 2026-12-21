@@ -17,20 +17,20 @@ class ProfileAdapter(
     private val onSelect: (HostProfile) -> Unit,
     private val onEdit: (HostProfile) -> Unit,
     private val onDelete: (HostProfile) -> Unit,
-) : ListAdapter<HostProfile, ProfileAdapter.Holder>(DIFF) {
+) : ListAdapter<ProfileAdapter.Row, ProfileAdapter.Holder>(DIFF) {
 
-    private var activeId: String? = null
+    data class Row(val profile: HostProfile, val active: Boolean)
 
     fun submit(list: List<HostProfile>, activeId: String?) {
-        this.activeId = activeId
-        submitList(list)
+        submitList(list.map { Row(it, it.id == activeId) })
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
         Holder(ItemProfileBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(getItem(position), getItem(position).id == activeId)
+        val row = getItem(position)
+        holder.bind(row.profile, row.active)
     }
 
     inner class Holder(private val binding: ItemProfileBinding) :
@@ -48,11 +48,11 @@ class ProfileAdapter(
     }
 
     companion object {
-        private val DIFF = object : DiffUtil.ItemCallback<HostProfile>() {
-            override fun areItemsTheSame(oldItem: HostProfile, newItem: HostProfile) =
-                oldItem.id == newItem.id
+        private val DIFF = object : DiffUtil.ItemCallback<Row>() {
+            override fun areItemsTheSame(oldItem: Row, newItem: Row) =
+                oldItem.profile.id == newItem.profile.id
 
-            override fun areContentsTheSame(oldItem: HostProfile, newItem: HostProfile) =
+            override fun areContentsTheSame(oldItem: Row, newItem: Row) =
                 oldItem == newItem
         }
     }
