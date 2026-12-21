@@ -51,6 +51,7 @@ class AgentChatTest {
     @Test
     fun `re-pair matches the same host regardless of scheme and path`() {
         assertTrue(PairingApplier.sameHost("ws://192.168.1.5:8888/ws", "wss://192.168.1.5:8888/ws"))
+        assertFalse(PairingApplier.sameHost("wss://relay.test/r/a/ws", "wss://relay.test/r/b/ws"))
         assertTrue(PairingApplier.sameHost("wss://Host:8888", "wss://host:8888/ws"))
         assertFalse(PairingApplier.sameHost("wss://192.0.2.23:8888/ws", "wss://192.168.31.189:8888/ws"))
     }

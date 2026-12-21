@@ -84,7 +84,12 @@ object TicketExchange {
     }
 
     private fun post(ws: String, cert: String, request: JSONObject): String {
-        val conn = URL(consumeUrl(ws)).openConnection() as HttpURLConnection
+        val endpoint = consumeUrl(ws)
+        if (cert.isNotBlank() && relayPath.matches(URI(ws).rawPath.orEmpty())) {
+            return dev.vynkor.agent.privateExchange(ws, cert, request.toString())
+                ?: throw ExchangeException("private relay exchange failed")
+        }
+        val conn = URL(endpoint).openConnection() as HttpURLConnection
         try {
             if (conn is HttpsURLConnection && cert.isNotBlank()) pin(conn, cert)
             conn.instanceFollowRedirects = false

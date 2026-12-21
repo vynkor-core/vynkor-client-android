@@ -41,8 +41,18 @@ class ProfileActivity : AppCompatActivity() {
             hostUrl.setText(p.hostUrl)
             deviceId.setText(p.deviceId)
             userId.setText(p.userId)
-            jwt.setText(p.jwtToken)
-            secret.setText(p.deviceSecret)
+            if (p.refreshToken.isNotEmpty()) {
+                // Bound credentials can only move through a new pairing.
+                hostUrl.isEnabled = false
+                deviceId.isEnabled = false
+                jwt.isEnabled = false
+                secret.isEnabled = false
+                jwt.hint = getString(R.string.managed_by_host)
+                secret.hint = getString(R.string.managed_by_host)
+            } else {
+                jwt.setText(p.jwtToken)
+                secret.setText(p.deviceSecret)
+            }
         } ?: run {
             deviceId.setText(DeviceIdentity.deviceId(this))
             userId.setText("default")
@@ -53,7 +63,12 @@ class ProfileActivity : AppCompatActivity() {
             // TLS cert above all: rebuilding the profile field by field
             // dropped cert_pem, and a wss:// host stopped verifying after any
             // edit. AI/chat choices are made in the chat's model picker.
-            val profile = (editing ?: HostProfile()).copy(
+            val saved = editing?.let { ProfileStore.get(this, it.id) }
+            if (editing != null && saved == null) return@setOnClickListener
+            val profile = if (saved != null && saved.refreshToken.isNotEmpty()) {
+                saved.copy(name = name.text?.toString()?.trim().orEmpty(),
+                    userId = userId.text?.toString()?.trim().orEmpty().ifBlank { "default" })
+            } else (saved ?: HostProfile()).copy(
                 name = name.text?.toString()?.trim().orEmpty(),
                 hostUrl = hostUrl.text?.toString()?.trim().orEmpty(),
                 deviceId = deviceId.text?.toString()?.trim().orEmpty(),

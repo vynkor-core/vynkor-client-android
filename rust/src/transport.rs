@@ -11,11 +11,11 @@ use std::time::Duration;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use prost::Message;
-use tokio::net::TcpStream;
+
+use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 use vynkor_wire::mac::derive_session_key;
 use vynkor_wire::proto::vynkor::{envelope, DeviceOs, Envelope, PluginRegister, PluginRegisterAck};
 use vynkor_wire::PROTOCOL_VERSION;
@@ -37,7 +37,114 @@ pub const REGISTER_ACK_TIMEOUT: Duration = Duration::from_secs(15);
 /// error for the UI to show.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
+type WsError = tokio_tungstenite::tungstenite::Error;
+pub trait Socket:
+    futures_util::Stream<Item = Result<WsMessage, WsError>>
+    + futures_util::Sink<WsMessage, Error = WsError>
+    + Send
+    + Unpin
+{
+}
+impl<T> Socket for T where
+    T: futures_util::Stream<Item = Result<WsMessage, WsError>>
+        + futures_util::Sink<WsMessage, Error = WsError>
+        + Send
+        + Unpin
+{
+}
+type WsStream = std::pin::Pin<Box<dyn Socket>>;
+
+/// Cloudflare transports only the records of this second, pinned TLS connection.
+async fn private_stream(
+    url: &str,
+    pem: &str,
+) -> Result<tokio_rustls::client::TlsStream<tokio::io::DuplexStream>, AgentError> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let config = pinned_tls_config(pem)?;
+    let mut request = url.into_client_request()?;
+    request.headers_mut().insert(
+        "sec-websocket-protocol",
+        HeaderValue::from_static("vynkor, vynkor.tls.v1"),
+    );
+    let (outer, _) = connect_async(request).await?;
+    let (mut tx, mut rx) = outer.split();
+    let (stream, bridge) = tokio::io::duplex(128 * 1024);
+    let (mut read, mut write) = tokio::io::split(bridge);
+    tokio::spawn(async move {
+        let upload = async {
+            let mut buf = [0; 16384];
+            while let Ok(n) = read.read(&mut buf).await {
+                if n == 0
+                    || tx
+                        .send(WsMessage::Binary(buf[..n].to_vec().into()))
+                        .await
+                        .is_err()
+                {
+                    break;
+                }
+            }
+        };
+        let download = async {
+            while let Some(Ok(msg)) = rx.next().await {
+                match msg {
+                    WsMessage::Binary(bytes) => {
+                        if write.write_all(&bytes).await.is_err() {
+                            break;
+                        }
+                    }
+                    WsMessage::Ping(_) | WsMessage::Pong(_) => continue,
+                    _ => break,
+                }
+            }
+        };
+        tokio::select! {_=upload=>{},_=download=>{}}
+    });
+    let name = rustls::pki_types::ServerName::try_from("localhost").unwrap();
+    tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
+        .connect(name, stream)
+        .await
+        .map_err(|_| AgentError::Connect("private relay certificate or TLS failure".into()))
+}
+
+/// The Kotlin caller runs this blocking exchange on Dispatchers.IO.
+#[uniffi::export]
+pub fn private_exchange(url: String, pem: String, body: String) -> Option<String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let parsed = url::Url::parse(&url).ok()?;
+    if parsed.scheme() != "wss" || !parsed.path().starts_with("/r/") || body.len() > 8192 {
+        return None;
+    }
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    rt.block_on(async{
+        tokio::time::timeout(Duration::from_secs(20),async{
+            let mut tls=private_stream(&url,&pem).await.ok()?;
+            let msg=format!("POST /devices/consume HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",body.len(),body);
+            tls.write_all(msg.as_bytes()).await.ok()?;
+            tls.flush().await.ok()?;
+            let mut buf=Vec::new();
+            let mut part=[0;4096];
+            let (start,len)=loop{
+                let n=tls.read(&mut part).await.ok()?;
+                if n==0 || buf.len()>16384{return None}
+                buf.extend_from_slice(&part[..n]);
+                if let Some(i)=buf.windows(4).position(|w|w==b"\r\n\r\n"){
+                    let headers=std::str::from_utf8(&buf[..i]).ok()?;
+                    if !headers.starts_with("HTTP/1.1 200 "){return None}
+                    let len=headers.lines().find_map(|l|l.strip_prefix("Content-Length: "))?.parse::<usize>().ok()?;
+                    break (i+4,len)
+                }
+            };
+            if len>65536 || buf.len()>start+len{return None}
+            let have=buf.len();
+            buf.resize(start+len,0);
+            tls.read_exact(&mut buf[have..]).await.ok()?;
+            String::from_utf8(buf.split_off(start)).ok()
+        }).await.ok().flatten()
+    })
+}
 
 /// Registration parameters for the single device connection.
 #[derive(Debug, Clone)]
@@ -98,22 +205,30 @@ impl DeviceConn {
             HeaderValue::from_str(&protocol).map_err(|e| AgentError::Connect(e.to_string()))?;
         req.headers_mut().insert("sec-websocket-protocol", value);
 
-        let connector = match (url.scheme(), &params.cert_pem) {
-            ("wss", Some(pem)) => Some(tokio_tungstenite::Connector::Rustls(std::sync::Arc::new(
-                pinned_tls_config(pem)?,
-            ))),
-            _ => None,
-        };
         let connect = async {
-            match connector {
-                Some(c) => {
-                    tokio_tungstenite::connect_async_tls_with_config(req, None, false, Some(c))
-                        .await
+            if let ("wss", Some(pem)) = (url.scheme(), &params.cert_pem) {
+                if url.path().starts_with("/r/") {
+                    let stream = private_stream(url.as_str(), pem).await?;
+                    *req.uri_mut() = "wss://localhost/ws".parse().unwrap();
+                    let (ws, _) = tokio_tungstenite::client_async(req, stream).await?;
+                    return Ok::<WsStream, AgentError>(Box::pin(ws));
                 }
-                None => connect_async(req).await,
+                let connector = tokio_tungstenite::Connector::Rustls(std::sync::Arc::new(
+                    pinned_tls_config(pem)?,
+                ));
+                let (ws, _) = tokio_tungstenite::connect_async_tls_with_config(
+                    req,
+                    None,
+                    false,
+                    Some(connector),
+                )
+                .await?;
+                return Ok(Box::pin(ws));
             }
+            let (ws, _) = connect_async(req).await?;
+            Ok(Box::pin(ws))
         };
-        let (ws, _resp) = tokio::time::timeout(CONNECT_TIMEOUT, connect)
+        let ws = tokio::time::timeout(CONNECT_TIMEOUT, connect)
             .await
             .map_err(|_| {
                 AgentError::Connect(format!(
@@ -121,8 +236,7 @@ impl DeviceConn {
                     host_port(&url),
                     CONNECT_TIMEOUT.as_secs()
                 ))
-            })?
-            .map_err(|e| AgentError::Connect(e.to_string()))?;
+            })??;
 
         let plugin_id = params.plugin_id();
         let caps = params.caps.clone();

@@ -39,7 +39,10 @@ class ProfileAdapter(
         fun bind(profile: HostProfile, isActive: Boolean) {
             binding.profileName.text =
                 profile.name.ifBlank { binding.root.context.getString(R.string.unnamed_profile) }
-            binding.profileHost.text = profile.hostUrl
+            binding.profileHost.text = if (profile.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
+                if (profile.certPem.isNotBlank()) binding.root.context.getString(R.string.private_relay)
+                else "relay.vynkor.win"
+            } else profile.hostUrl
             binding.profileActive.visibility = if (isActive) View.VISIBLE else View.GONE
             binding.profileEdit.setOnClickListener { onEdit(profile) }
             binding.profileDelete.setOnClickListener { onDelete(profile) }
