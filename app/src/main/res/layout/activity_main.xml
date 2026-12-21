@@ -113,6 +113,17 @@
                     android:orientation="vertical">
 
                     <include
+                        android:id="@+id/rowCloud"
+                        layout="@layout/item_settings_row" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="72dp"
+                        android:layout_marginEnd="16dp"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <include
                         android:id="@+id/rowHosts"
                         layout="@layout/item_settings_row" />
 

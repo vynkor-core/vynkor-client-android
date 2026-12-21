@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         bindPrimaryNavigation(binding.root, binding.primaryNavigation.root, R.id.home_settings)
 
+        bindRow(binding.rowCloud, R.drawable.ic_brand_mark, R.string.cloud_title).setOnClickListener { cloud.open() }
         bindRow(binding.rowHosts, R.drawable.ic_hosts, R.string.hosts_title)
             .setOnClickListener { startActivity(Intent(this, HostsActivity::class.java)) }
 
@@ -151,6 +152,8 @@ class MainActivity : AppCompatActivity() {
         applyBiometricGate()
     }
 
+    private val cloud by lazy { CloudAccount(this) { refresh() } }
+
     override fun onResume() {
         super.onResume()
         refresh()
@@ -161,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         binding.activeName.text =
             active?.name?.ifBlank { getString(R.string.unnamed_profile) } ?: getString(R.string.no_profile)
         binding.activeHost.text = active?.hostUrl ?: ""
+        binding.rowCloud.rowSubtitle.text = cloud.subtitle()
         binding.rowHosts.rowSubtitle.text = getString(R.string.hosts_count_fmt, ProfileStore.list(this).size)
         binding.rowNotifications.rowSubtitle.text = notificationSubtitle()
         binding.rowCaps.rowSubtitle.text = capsSubtitle()
