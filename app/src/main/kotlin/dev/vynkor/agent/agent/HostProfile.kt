@@ -38,6 +38,9 @@ data class HostProfile(
 ) {
     val usesAgent: Boolean get() = chatTarget != CHAT_TARGET_AI
 
+    /** Vynkor AI from the account, not a computer. */
+    val cloud: Boolean get() = id == CLOUD_ID
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("name", name)
@@ -59,7 +62,7 @@ data class HostProfile(
         put("chat_target", chatTarget)
     }
 
-    fun hostModel(models: List<AiModel>): String =
+    fun hostModel(models: List<AiModel>): String = if (cloud) aiModel else
         models.firstOrNull { it.id == aiModel }?.id
             ?: models.firstOrNull { it.isDefault }?.id
             ?: models.singleOrNull()?.id.orEmpty()
@@ -72,6 +75,7 @@ data class HostProfile(
     companion object {
         const val CHAT_TARGET_AGENT = "agent"
         const val CHAT_TARGET_AI = "ai"
+        const val CLOUD_ID = "vynkor-cloud"
 
         fun fromJson(o: JSONObject): HostProfile = HostProfile(
             id = o.optString("id").ifBlank { UUID.randomUUID().toString() },

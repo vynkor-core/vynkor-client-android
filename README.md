@@ -1,6 +1,6 @@
-# Vynkor for Android
+# Vynkor Orb
 
-The phone side of [Vynkor](https://vynkor.win), an assistant that runs on your
+The Android app of [Vynkor](https://vynkor.win), an assistant that runs on your
 own computer. The app lets you talk to it from anywhere and lends it the
 phone's abilities: location, notifications, microphone, camera, calendar and
 more, each one only after you allow it.
@@ -11,8 +11,17 @@ more, each one only after you allow it.
 [Privacy](https://vynkor.win/privacy) ·
 [Report a problem](https://github.com/vynkor-core/vynkor-client-android/issues)
 
-**Status:** not published yet. There is no public APK; build it from source as
-described below. Android 8.0 (API 26) or newer.
+**Download:** [vynkor-orb.apk](https://dl.vynkor.win/android/latest/vynkor-orb.apk)
+(arm64, nearly every phone since 2017) or the
+[universal APK](https://dl.vynkor.win/android/latest/vynkor-orb-universal.apk);
+[checksums](https://dl.vynkor.win/android/latest/SHA256SUMS). Android 8.0
+(API 26) or newer. Not on Google Play: allow your browser to install apps when
+Android asks. The app does not update itself yet.
+
+The application id is `win.vynkor.app`. Kotlin code keeps the
+`dev.vynkor.agent` namespace: the UniFFI bindings and R8 rules are tied to it.
+Builds made before 22 December 2026 were `dev.vynkor.agent`; Android treats
+them as another app, so pair again and move chats with Settings → Data.
 
 ## How it fits together
 
@@ -59,6 +68,17 @@ export VYNKOR_RELEASE_KEY_ALIAS=… VYNKOR_RELEASE_KEY_PASS=…
 ./gradlew :app:assembleRelease
 # → app/build/outputs/apk/release/
 ```
+
+## Release
+
+`source ~/keys/vynkor/signing.env` (the maintainer's key, never in git), raise
+`versionCode` and `versionName`, run `:app:assembleRelease`, then
+`scripts/publish-r2.sh` with the `R2_*` variables. It refuses APKs signed with
+another key and versions already published. Losing the key means installed apps
+can never be updated: keep a copy off the machine.
+
+Without the variables the build falls back to the debug key; such a build and a
+published one cannot update each other.
 
 Run the release build on a phone before shipping it: R8 has broken what debug
 builds never showed (the JNA bridge needs the rules in `app/proguard-rules.pro`).
@@ -169,13 +189,40 @@ bubble and everything is described to the AI in an injected system block.
 Backups (Settings → Data) carry chat/attachment *metadata* only — file bytes
 stay on the device.
 
+## Home
+
+* **The orb** holds a voice conversation on Home itself: it listens until you
+  pause, sends the question, shows the answer as it arrives and reads it
+  aloud. Tap it to stop any of these. The conversation is an ordinary chat and
+  can be continued in Chats.
+* **Suggestions** come from what the computer can do. The app asks the kernel
+  for its plugins (`list_plugins`, needs the `plugins.view` grant) and offers a
+  question about mail only when a plugin can read mail. They follow the time of
+  day.
+* **Today** lists the rest of the day from the phone's calendar, if you allow
+  it. The list is only drawn on the screen, not sent anywhere.
+
+## Without a computer
+
+Signing in to a Vynkor account adds **Vynkor AI** next to the computers. It
+answers straight from vynkor.win (`/v1/chat/completions`, streamed) and spends
+the account's credits. Voice, chats, projects and backups work as usual, but it
+has no tools: plugins, approvals and phone capabilities need a computer.
+Choosing it stops the connection to the computer; choosing the computer brings
+it back. A cloud server of your own is made and paired at `vynkor.win/server`;
+the account screen shows its state and links there.
+
+**Settings → Vynkor Account** shows the plan, credits, spending for 14 days,
+the latest requests, top-ups and signed-in devices. Payment opens in the
+browser.
+
 ## Quick access
 
 * **Home-screen widgets** in the app's accent colour, light and dark: Status
   (computer, connection, power button), Voice (the Home orb, down to 1×1),
   Ask (type, photo or voice) and Panel (status plus chat, voice, camera).
   Actions wait for the app lock.
-* Quick Settings tile “vynkor agent” — one-tap start/stop of the agent.
+* Quick Settings tile “Vynkor Orb” — one-tap start/stop of the agent.
 * Long-press launcher icon → *New chat* shortcut.
 * Share-to-app: text shared from other apps lands in the composer.
 

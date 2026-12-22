@@ -149,6 +149,7 @@ private fun RemoteViews.bindStatus(context: Context, palette: WidgetPalette) {
     val host = AgentHolder.hostStatus.value
     val (status, dot) = when {
         profile == null -> R.string.widget_no_host to R.color.disconnected
+        profile.cloud -> R.string.cloud_ai_status to R.color.connected
         online -> R.string.widget_online to R.color.connected
         !running -> R.string.widget_offline to R.color.disconnected
         host is HostStatus.Connecting -> R.string.status_connecting to R.color.connecting
@@ -168,8 +169,8 @@ private fun RemoteViews.bindStatus(context: Context, palette: WidgetPalette) {
     )
     setOnClickPendingIntent(
         R.id.widgetToggle,
-        // nothing to start without a computer: lead to adding one
-        if (profile == null) openChat(context, null) else PendingIntent.getBroadcast(
+        // nothing to start without a computer: lead to adding one, or to Vynkor AI
+        if (profile == null || profile.cloud) openChat(context, null) else PendingIntent.getBroadcast(
             context,
             0,
             Intent(context, AgentStatusWidget::class.java).setAction(AgentStatusWidget.ACTION_TOGGLE),

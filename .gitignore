@@ -1,6 +1,7 @@
 /rust/target/
 /app/build/
 /.gradle/
+/.kotlin/
 /build/
 /local.properties
 *.apk

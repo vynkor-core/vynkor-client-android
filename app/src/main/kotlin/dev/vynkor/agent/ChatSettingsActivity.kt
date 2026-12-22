@@ -70,7 +70,11 @@ class ChatSettingsActivity : AppCompatActivity() {
             binding.agentValue.text = getString(R.string.no_profile)
             return
         }
-        val model = active.hostModel(hostModels)
+        // both are choices of a computer
+        binding.rowModel.isClickable = !active.cloud
+        binding.rowAgent.isEnabled = !active.cloud
+        binding.rowAgent.alpha = if (active.cloud) 0.38f else 1f
+        val model = if (active.cloud) active.name else active.hostModel(hostModels)
         binding.modelValue.text =
             model.ifBlank { getString(R.string.model_not_set) }
         val agentId = active.aiAgent

@@ -83,7 +83,10 @@ class ChatRequestsTest {
     fun `attached listener gets the reply instead of the store`() {
         val chat = savedChat()
         var got: ChatRequests.Reply? = null
-        val listener = ChatRequests.Listener { _, _, reply -> got = reply }
+        val listener = ChatRequests.Listener { _, _, reply ->
+            got = reply
+            true
+        }
         ChatRequests.attach(listener)
         try {
             ChatRequests.start(context, profileId, chat.id, "err") { ChatRequests.Reply.Text("x") }
@@ -94,6 +97,31 @@ class ChatRequestsTest {
 
         assertEquals(ChatRequests.Reply.Text("x"), got)
         assertEquals(1, ChatStore.load(context, profileId, chat.id)!!.messages.size)
+    }
+
+    @Test
+    fun `a screen showing another chat passes the reply on`() {
+        val chat = savedChat()
+        val asked = mutableListOf<String>()
+        val older = ChatRequests.Listener { _, _, _ -> asked.add("older") }
+        val newer = ChatRequests.Listener { _, _, _ ->
+            asked.add("newer")
+            false
+        }
+        ChatRequests.attach(older)
+        ChatRequests.attach(newer)
+        try {
+            ChatRequests.start(context, profileId, chat.id, "err") { ChatRequests.Reply.Text("x") }
+            awaitIdle()
+            assertEquals(listOf("newer", "older"), asked)
+            ChatRequests.detach(older)
+            ChatRequests.start(context, profileId, chat.id, "err") { ChatRequests.Reply.Text("y") }
+            awaitIdle()
+        } finally {
+            ChatRequests.detach(older)
+            ChatRequests.detach(newer)
+        }
+        assertEquals("y", ChatStore.load(context, profileId, chat.id)!!.messages.last().content)
     }
 
     @Test

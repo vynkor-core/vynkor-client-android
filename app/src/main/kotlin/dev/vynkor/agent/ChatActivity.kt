@@ -42,8 +42,6 @@ import dev.vynkor.agent.agent.ChatRequests.Reply
 import dev.vynkor.agent.agent.ChatStore
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.ProfileStore
-import dev.vynkor.agent.agent.SttEngine
-import dev.vynkor.agent.agent.VoiceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,7 +64,11 @@ class ChatActivity : AppCompatActivity() {
     private val busy: Boolean get() = ChatRequests.inFlight.value != null
 
     private val replyListener = ChatRequests.Listener { profileId, chatId, reply ->
-        onReply(profileId, chatId, reply)
+        // another chat's reply goes to its own screen, or straight to the store
+        val mine = profile?.id == profileId && chat.id == chatId
+        val ask = reply is Reply.Confirm && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        if (mine || ask) onReply(profileId, chatId, reply) else binding.root.post { drawer.refresh() }
+        mine || ask
     }
 
     private var hostModels: List<AiModel> = emptyList()
@@ -354,26 +356,7 @@ class ChatActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             AgentHolder.hostStatus.collect { st ->
-                val colorRes = when (st) {
-                    is HostStatus.Connected -> R.color.connected
-                    is HostStatus.Connecting -> R.color.connecting
-                    is HostStatus.Reconnecting -> R.color.connecting
-                    is HostStatus.Unreachable -> R.color.unreachable
-                    is HostStatus.Idle -> R.color.disconnected
-                }
-                binding.drawerStatusDot.backgroundTintList =
-                    android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@ChatActivity, colorRes))
-                binding.drawerStatus.setText(
-                    when (st) {
-                        is HostStatus.Connected -> R.string.status_connected
-                        is HostStatus.Connecting -> R.string.status_connecting
-                        is HostStatus.Reconnecting -> R.string.status_reconnecting
-                        is HostStatus.Unreachable -> R.string.status_offline
-                        is HostStatus.Idle -> R.string.status_disconnected
-                    },
-                )
-                renderOffline(st)
-                updateToolbarProgress()
+                renderLink()
                 if (st is HostStatus.Connected) refreshHostAi()
             }
         }
@@ -423,6 +406,7 @@ class ChatActivity : AppCompatActivity() {
         drawer.refresh()
         updateWelcome()
         autoConnect()
+        if (AppLock.unlocked) approvals.showPending()
     }
 
     /** R-18: rotation recreates the activity — keep the open chat + draft. */
@@ -493,6 +477,9 @@ class ChatActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_NEW_CHAT, false)) {
             loadChat(null)
         }
+        intent.getStringExtra(EXTRA_CHAT_ID)?.let { chatId ->
+            profile?.let { p -> ChatStore.load(this, p.id, chatId) }?.let { loadChat(it) }
+        }
         if (intent.getBooleanExtra(EXTRA_SHOW_HISTORY, false)) historyPanel.open()
         intent.getStringExtra(EXTRA_AUTO_ACTION)?.let { pendingAutoAction = it }
         tryRunAutoAction()
@@ -517,32 +504,33 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * The speech source is picked per recording: the setting may change while
-     * this chat stays open.
-     */
-    private fun dictationSource(): DictationSource {
-        val device = LocalDictationSource(SttEngine.get(this))
-        return object : DictationSource {
-            private var active: DictationSource = device
+    private fun linkStatus() = profile.link(AgentHolder.hostStatus.value)
 
-            override suspend fun prepare(): Boolean {
-                val account = VoiceStore.sttAccount(this@ChatActivity)
-                active = if (account == null) device else ProviderDictationSource(
-                    account,
-                    SttEngine.get(this@ChatActivity),
-                ) { error, rescued ->
-                    runOnUiThread {
-                        if (isDestroyed) return@runOnUiThread
-                        val text = voiceErrorText(account.provider, error)
-                        snack(if (rescued) getString(R.string.voice_rescued_fmt, text) else text)
-                    }
-                }
-                return active.prepare()
-            }
-
-            override fun open(onFailure: () -> Unit) = active.open(onFailure)
+    private fun renderLink() {
+        val st = linkStatus()
+        val colorRes = when (st) {
+            is HostStatus.Connected -> R.color.connected
+            is HostStatus.Connecting -> R.color.connecting
+            is HostStatus.Reconnecting -> R.color.connecting
+            is HostStatus.Unreachable -> R.color.unreachable
+            is HostStatus.Idle -> R.color.disconnected
         }
+        binding.drawerStatusDot.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
+        binding.drawerStatus.setText(
+            when (st) {
+                is HostStatus.Connected ->
+                    if (profile?.cloud == true) R.string.cloud_ai_status else R.string.status_connected
+                is HostStatus.Connecting -> R.string.status_connecting
+                is HostStatus.Reconnecting -> R.string.status_reconnecting
+                is HostStatus.Unreachable -> R.string.status_offline
+                is HostStatus.Idle -> R.string.status_disconnected
+            },
+        )
+        // approvals are questions of a computer's agent
+        binding.approvalHistory.visibility = if (profile?.cloud == true) View.GONE else View.VISIBLE
+        renderOffline(st)
+        updateToolbarProgress()
     }
 
     /** Says why sending will not work and offers the way out; the endless bar said neither. */
@@ -583,6 +571,7 @@ class ChatActivity : AppCompatActivity() {
         val active = profile
         val target = when {
             active == null -> null
+            active.cloud -> active.name
             active.usesAgent -> getString(R.string.chat_target_agent)
             else -> {
                 val model = active.hostModel(hostModels)
@@ -629,7 +618,7 @@ class ChatActivity : AppCompatActivity() {
             if (hasProfile) View.GONE else View.VISIBLE
         binding.composerCard.visibility =
             if (hasProfile) View.VISIBLE else View.GONE
-        renderOffline(AgentHolder.hostStatus.value)
+        renderLink()
         if (!hasProfile) {
             binding.typing.visibility = View.GONE
             binding.listening.visibility = View.GONE
@@ -737,7 +726,7 @@ class ChatActivity : AppCompatActivity() {
         val text = input.text?.toString()?.trim().orEmpty()
         if (busy) return
         if (text.isEmpty() && attachments.isEmpty) return
-        if (profile != null && !AgentHolder.connectionState.value) {
+        if (profile != null && profile?.cloud != true && !AgentHolder.connectionState.value) {
             val status = AgentHolder.hostStatus.value
             val message = when (status) {
                 is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
@@ -763,7 +752,8 @@ class ChatActivity : AppCompatActivity() {
         skipTypewriter()
         input.setText("")
 
-        appendMessage(ChatMessage("user", text, attachments = attachments.take()))
+        // your own message is always shown, also when you had scrolled up to read
+        appendMessage(ChatMessage("user", text, attachments = attachments.take()), scrollToEnd = true)
         hapticTick()
         if (chat.title.isBlank()) {
             chat = ChatStore.autoTitle(chat)
@@ -778,6 +768,7 @@ class ChatActivity : AppCompatActivity() {
     /** Null when a completion request may go out, error text otherwise. */
     private fun aiConfigErrorOrNull(): String? {
         val active = profile ?: return getString(R.string.not_connected)
+        if (active.cloud) return null
         if (AgentHolder.agent == null) return getString(R.string.not_connected)
         // Agent mode needs nothing local; model mode needs a model (or an ai
         // profile) — the key lives on the host.
@@ -791,7 +782,8 @@ class ChatActivity : AppCompatActivity() {
     private fun requestCompletion() {
         if (busy) return
         val active = profile ?: return
-        val agent = AgentHolder.agent ?: return
+        val agent = AgentHolder.agent
+        if (agent == null && !active.cloud) return
         val target = chat
         runRequest(active.id, target.id) { completion.ask(agent, active, target) }
     }
@@ -982,7 +974,7 @@ class ChatActivity : AppCompatActivity() {
 
     /** R-14: one bar covers both long operations — AI request and connecting. */
     private fun updateToolbarProgress() {
-        val connecting = AgentHolder.hostStatus.value is HostStatus.Connecting
+        val connecting = linkStatus() is HostStatus.Connecting
         binding.toolbarProgress.visibility =
             if (busy || connecting) View.VISIBLE else View.GONE
     }
@@ -1021,6 +1013,11 @@ class ChatActivity : AppCompatActivity() {
      */
     private fun showModelPicker() {
         val active = profile ?: return
+        if (active.cloud) {
+            // one model there; the other choices are the computers
+            drawer.showHostSwitcher()
+            return
+        }
         val models = hostModels.map { it.id }
         val agentLabel = "${getString(R.string.chat_target_agent)} — ${getString(R.string.chat_target_agent_hint)}"
         val labels = listOf(agentLabel) + models
@@ -1133,7 +1130,7 @@ class ChatActivity : AppCompatActivity() {
     private fun listenAgain() {
         if (!AppPrefs.convMode(this)) return
         val idle = !busy &&
-            AgentHolder.agent != null &&
+            (AgentHolder.agent != null || profile?.cloud == true) &&
             !dictation.inProgress &&
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
             !AgentHolder.micStreaming.value

@@ -24,7 +24,7 @@ object Diagnostics {
 
     fun build(context: Context): String = buildString {
         val active = ProfileStore.active(context)
-        appendLn("vynkor agent ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLn("Vynkor Orb ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         appendLn(
             "device: ${Build.MANUFACTURER} ${Build.MODEL}, " +
                 "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",

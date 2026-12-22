@@ -136,7 +136,7 @@ Response data_json:
 
 ⚠️ Host requirement: accept a leading `system` message. The app injects one
 when the chat belongs to a project with files or carries attachments — the
-block starts with “You are assisting inside the vynkor agent.” and contains
+block starts with “You are assisting inside Vynkor Orb, the Vynkor phone app.” and contains
 project name, attached file names/types and bounded inline text contents
 (≤ 24 000 chars total). Passing it through as-is is enough; no special
 handling needed.

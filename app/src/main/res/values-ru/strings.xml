@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">vynkor agent</string>
-    <string name="notification_listener_label">Уведомления vynkor</string>
-    <string name="service_channel_name">Подключение vynkor</string>
+    <string name="app_name">Vynkor Orb</string>
+    <string name="notification_listener_label">Уведомления Vynkor Orb</string>
+    <string name="service_channel_name">Подключение Vynkor</string>
     <string name="service_notification_title">Подключено к компьютеру</string>
     <string name="service_notification_text">Агент устройства работает</string>
     <string name="service_connecting">Подключение…</string>
@@ -16,15 +16,15 @@
     <string name="status_connected">Подключено</string>
     <string name="connect_button">Подключить</string>
     <string name="disconnect_button">Отключить</string>
-    <string name="service_channel_quiet_name">агент vynkor (тихий)</string>
+    <string name="service_channel_quiet_name">Vynkor Orb (тихий)</string>
     <string name="notif_look_title">Уведомление сервиса</string>
     <string name="notif_mode_detailed">Подробное — статус и действия</string>
     <string name="notif_mode_minimal">Минимальное — только заголовок</string>
     <string name="notif_mode_hidden">Скрытое — свёрнуто, без звука</string>
     <string name="notification_new_chat">Новый чат</string>
     <string name="stop_button">Остановить</string>
-    <string name="scan_button">Сканировать QR</string>
-    <string name="scan_prompt">Наведите на QR паринга хоста (vyn device connect)</string>
+    <string name="scan_button">Сканировать QR-код</string>
+    <string name="scan_prompt">Наведите на QR-код в Vynkor на компьютере</string>
     <string name="scan_cancelled">Сканирование отменено</string>
     <string name="camera_denied">Нет доступа к камере — разрешите его, чтобы сканировать QR паринга</string>
     <string name="open_settings">Настройки</string>
@@ -34,7 +34,6 @@
 
     <string name="profiles_title">Компьютеры</string>
     <string name="settings_title">Настройки</string>
-    <string name="add_profile">Добавить компьютер</string>
     <string name="edit_profile">Изменить</string>
     <string name="delete_profile">Удалить</string>
     <string name="active_profile_label">Активен</string>
@@ -98,7 +97,7 @@
     <string name="send_button">Отправить</string>
     <string name="clear_button">Очистить</string>
     <string name="welcome_title">Чем помочь?</string>
-    <string name="welcome_body">Напишите или нажмите микрофон: ответит ИИ на вашем компьютере.</string>
+    <string name="welcome_body">Напишите или нажмите микрофон.</string>
     <string name="welcome_suggest_1">Что ты умеешь?</string>
     <string name="welcome_suggest_2">Расскажи шутку</string>
     <string name="welcome_suggest_3">Помоги с кодом</string>
@@ -125,7 +124,7 @@
     <string name="stop_tts">Стоп</string>
     <string name="back">Назад</string>
 
-    <string name="biometric_unlock_title">Разблокировать vynkor agent</string>
+    <string name="biometric_unlock_title">Разблокировать Vynkor Orb</string>
     <string name="biometric_unlock_subtitle">Приложение хранит доступы к компьютеру и данные устройства</string>
     <string name="locked_subtitle">Введите PIN или приложите палец</string>
     <string name="use_fingerprint">Использовать отпечаток</string>
@@ -171,7 +170,7 @@
     <string name="data_saved">Копия сохранена</string>
     <string name="data_restored">Копия восстановлена</string>
     <string name="data_export_failed">Не удалось сохранить копию</string>
-    <string name="data_import_bad_file">Это не резервная копия vynkor</string>
+    <string name="data_import_bad_file">Это не резервная копия Vynkor</string>
     <string name="data_import_wrong_password">Неверный пароль или файл повреждён</string>
     <string name="data_short_password">Пароль слишком короткий (минимум 4)</string>
     <string name="password_title">Пароль резервной копии</string>
@@ -216,7 +215,7 @@
     <string name="pair_ticket_failed">Не удалось подключиться: %1$s</string>
 
     <!-- Quick settings tile -->
-    <string name="tile_label">vynkor agent</string>
+    <string name="tile_label">Vynkor Orb</string>
     <string name="tile_subtitle_on">Работает</string>
     <string name="tile_subtitle_off">Остановлен</string>
 
@@ -315,7 +314,6 @@
 
     <!-- Onboarding wizard -->
     <string name="setup_welcome_body">Подключите телефон к компьютеру с Vynkor: ИИ сможет использовать микрофон, камеру, геолокацию и другое. Что разрешить, решаете вы.</string>
-    <string name="setup_scan_button">Сканировать QR паринга</string>
     <string name="setup_manual_button">Ввести вручную</string>
     <string name="setup_skip_button">Позже</string>
     <string name="setup_perms_title">Разрешения</string>
@@ -335,7 +333,7 @@
     <string name="wizard_perm_missing">Нажмите, чтобы выдать</string>
     <string name="setup_done_title">Готово!</string>
     <string name="setup_done_body">Телефон подключён к компьютеру.</string>
-    <string name="setup_done_open">Открыть vynkor</string>
+    <string name="setup_done_open">На главную</string>
     <string name="wizard_skip_confirm_title">Пропустить настройку?</string>
     <string name="wizard_skip_confirm_body">Подключить компьютер можно позже: Настройки → Компьютеры.</string>
     <string name="wizard_skip_yes">Пропустить</string>
@@ -371,7 +369,7 @@
     <string name="confirm_channel_name">Подтверждение действий</string>
     <string name="confirm_allow">Разрешить</string>
     <string name="confirm_deny">Отклонить</string>
-    <string name="confirm_public_title">vynkor: нужно ваше подтверждение</string>
+    <string name="confirm_public_title">Vynkor Orb: нужно ваше подтверждение</string>
     <string name="confirm_sms_title">Отправить SMS?</string>
     <string name="confirm_sms_body">Кому: %1$s\n%2$s</string>
     <string name="confirm_call_title">Позвонить?</string>
@@ -383,8 +381,6 @@
     <string name="home_subtitle">Нажмите на кнопку и говорите</string>
     <string name="home_subtitle_no_host">Подключите компьютер, чтобы начать разговор</string>
     <string name="home_today">Сегодня</string>
-    <string name="home_suggest_today">Что у меня сегодня?</string>
-    <string name="home_suggest_mail">Есть важные письма?</string>
     <string name="home_tab">Главная</string>
     <string name="home_chats">Чаты</string>
     <string name="home_voice">Поговорить с Vynkor</string>
@@ -411,16 +407,13 @@
     <string name="approval_failed">Разрешено, ошибка действия</string>
     <string name="approval_unknown">Решение неизвестно</string>
     <string name="cloud_title">Аккаунт Vynkor</string>
-    <string name="cloud_signin">Войти и посмотреть устройства</string>
+    <string name="cloud_signin">Тариф, кредиты и история запросов</string>
     <string name="cloud_loading">Подключение…</string>
     <string name="cloud_waiting">Подтвердите вход в браузере и вернитесь в приложение.</string>
     <string name="cloud_devices">Устройства в аккаунте</string>
-    <string name="cloud_current">\u00a0· этот телефон</string>
-    <string name="cloud_manage">Управление</string>
     <string name="cloud_logout">Выйти</string>
     <string name="cloud_expired">Вход отменён или время истекло.</string>
     <string name="cloud_error">Не удалось связаться с Vynkor Cloud.</string>
-    <string name="cloud_connect">\u00a0· подключиться</string>
     <string name="cloud_compare">Сверьте код %1$s с уведомлением на компьютере и подтвердите подключение.</string>
     <string name="cloud_declined">Запрос отклонён или время истекло.</string>
     <string name="private_relay">Relay · шифрование до компьютера</string>
@@ -439,7 +432,7 @@
     <string name="message_actions">Другие действия</string>
     <string name="host_actions">Действия с компьютером</string>
     <string name="tts_nothing_to_read">Здесь нечего озвучивать</string>
-    <string name="about_name">Vynkor</string>
+    <string name="about_name">Vynkor Orb</string>
     <string name="about_site">Сайт</string>
     <string name="about_plugins">Плагины</string>
     <string name="about_plugins_hint">Чему можно научить ассистента</string>
@@ -501,4 +494,105 @@
     <string name="voice_error_busy">сервис занят или превышен лимит, попробуйте позже</string>
     <string name="voice_error_network">нет ответа, проверьте интернет</string>
     <string name="voice_error_rejected">запрос отклонён</string>
+
+    <!-- Home conversation, account screen, pairing guide -->
+    <string name="suggest_today">Что у меня сегодня?</string>
+    <string name="suggest_tomorrow">Что у меня завтра?</string>
+    <string name="suggest_mail">Есть важные письма?</string>
+    <string name="suggest_weather">Какая сегодня погода?</string>
+    <string name="suggest_weather_tomorrow">Какая погода завтра?</string>
+    <string name="suggest_tasks">Какие задачи остались?</string>
+    <string name="suggest_notes">Что я недавно записывал?</string>
+    <string name="suggest_feeds">Что нового в моих лентах?</string>
+    <string name="suggest_news">Главные новости дня</string>
+    <string name="suggest_computer">Как дела у компьютера?</string>
+    <string name="suggest_playing">Что сейчас играет?</string>
+    <string name="suggest_house">Что включено дома?</string>
+    <string name="suggest_plan_day">Помоги спланировать день</string>
+    <string name="suggest_dinner">Что приготовить на ужин?</string>
+    <string name="suggest_film">Посоветуй фильм на вечер</string>
+    <string name="suggest_fact">Расскажи что-нибудь интересное</string>
+    <string name="suggest_letter">Помоги написать письмо</string>
+    <string name="suggest_abilities">Что ты умеешь?</string>
+    <string name="home_today_fmt">Сегодня, %1$s</string>
+    <string name="home_recent">Продолжить разговор</string>
+    <string name="home_hide">Скрыть</string>
+    <string name="home_calendar_ask">Показывать планы на день</string>
+    <string name="home_calendar_ask_hint">Из календаря телефона</string>
+    <string name="home_free_day">Больше планов на сегодня нет</string>
+    <string name="home_all_day">Весь день</string>
+    <string name="home_until_fmt">до %1$s</string>
+    <string name="home_untitled_event">Без названия</string>
+    <string name="home_no_calendar_app">Нет приложения календаря</string>
+    <string name="home_subtitle_offline">Нажмите на кнопку, чтобы подключиться</string>
+    <string name="home_not_connected">Компьютер не подключён. Подключитесь и попробуйте ещё раз.</string>
+    <string name="home_busy">Ассистент ещё отвечает в другом чате</string>
+    <string name="home_connect_title">Подключите компьютер</string>
+    <string name="home_connect_body">С компьютером ассистент видит ваши файлы, почту и дела. Без него можно просто поговорить с Vynkor AI.</string>
+    <string name="talk_open">Открыть в чатах</string>
+    <string name="talk_close">Закончить</string>
+    <string name="talk_preparing">Готовлю микрофон…</string>
+    <string name="talk_listening">Слушаю. Отправлю, когда замолчите</string>
+    <string name="talk_recognizing">Разбираю слова…</string>
+    <string name="talk_thinking">Думаю… Нажмите, чтобы остановить</string>
+    <string name="talk_speaking">Нажмите, чтобы остановить</string>
+    <string name="talk_answered">Нажмите, чтобы продолжить</string>
+    <string name="guide_title">Где взять QR-код</string>
+    <string name="guide_where">Где взять QR-код?</string>
+    <string name="guide_step_1">На компьютере откройте Vynkor и раздел «Устройства»</string>
+    <string name="guide_step_2">Нажмите «Привязать устройство», затем «Создать QR-код»</string>
+    <string name="guide_step_3">Наведите камеру телефона на код. Он одноразовый</string>
+    <string name="guide_download">Нет Vynkor на компьютере? Скачать</string>
+    <string name="setup_start_button">Подключить компьютер</string>
+    <string name="account_sign_in">Войти</string>
+    <string name="just_now">Только что</string>
+    <string name="account_intro_title">Тариф и кредиты</string>
+    <string name="account_intro_body">Тариф, кредиты Vynkor AI, история запросов и ваши компьютеры в одном месте. Вход через Google откроется в браузере.</string>
+    <string name="account_session_over">Сеанс закончился, войдите снова.</string>
+    <string name="account_sign_out_title">Выйти из аккаунта?</string>
+    <string name="account_sign_out_body">Подключённые компьютеры и чаты на телефоне останутся.</string>
+    <string name="account_answers_fmt">кредитов, это примерно %1$s ответов</string>
+    <string name="account_plan_left_fmt">По тарифу осталось %1$s из %2$s</string>
+    <string name="account_until_fmt">Тариф действует до %1$s</string>
+    <string name="account_ended_fmt">Тариф закончился %1$s</string>
+    <string name="account_wallet_fmt">Докуплено: %1$s</string>
+    <string name="account_usage">Расход</string>
+    <string name="account_usage_fmt">Кредиты: %1$s · Запросы: %2$s</string>
+    <string name="account_usage_days_fmt">За последние %1$d дней</string>
+    <string name="account_recent">Последние запросы</string>
+    <string name="account_recent_empty">Запросов к Vynkor AI пока не было.</string>
+    <string name="account_call_fmt">Кредиты: %1$s</string>
+    <string name="account_tokens_fmt">Токены: %1$s на входе, %2$s на выходе</string>
+    <string name="account_offers">Тарифы и пополнение</string>
+    <string name="account_offer_fmt">%1$s · %2$s</string>
+    <string name="account_offer_plan_fmt">Кредиты: %1$s на %2$d дней</string>
+    <string name="account_offer_topup_fmt">Примерно %1$s ответов</string>
+    <string name="account_buy_body">Оплата криптовалютой, на странице платёжного сервиса в браузере.</string>
+    <string name="account_buy_open">Перейти к оплате</string>
+    <string name="account_this_phone">Этот телефон</string>
+    <string name="account_device_online">В сети · нажмите, чтобы подключиться</string>
+    <string name="account_device_offline">Не в сети</string>
+    <string name="account_pair_title">Подключение к компьютеру</string>
+    <string name="account_more">Ещё</string>
+    <string name="account_on_site">Аккаунт на сайте</string>
+    <string name="account_on_site_hint">Управление устройствами, экспорт данных и удаление</string>
+    <string name="account_help">Вопросы и ответы</string>
+    <string name="account_help_hint">Про кредиты, оплату и подключение</string>
+    <string name="cloud_ai_name">Vynkor AI</string>
+    <string name="cloud_ai_status">Без компьютера</string>
+    <string name="cloud_chat_signed_out">Вход в аккаунт закончился. Войдите снова: Настройки → Аккаунт Vynkor.</string>
+    <string name="cloud_chat_no_credits">Кредиты Vynkor AI закончились. Пополнить можно в Настройки → Аккаунт Vynkor.</string>
+    <string name="cloud_chat_daily_limit">Дневной лимит Vynkor AI исчерпан. Он обновится в полночь по UTC.</string>
+    <string name="cloud_chat_too_often">Слишком много запросов подряд. Подождите минуту.</string>
+    <string name="cloud_chat_offline">Vynkor AI сейчас не отвечает. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="cloud_chat_empty">Vynkor AI вернул пустой ответ. Попробуйте ещё раз.</string>
+    <string name="cloud_chat_cut">Ответ оборвался: пропала связь.</string>
+    <string name="account_talk_section">Общение</string>
+    <string name="account_talk">Говорить с Vynkor AI</string>
+    <string name="account_talk_hint">Без компьютера, за кредиты аккаунта</string>
+    <string name="account_server">Облачный сервер</string>
+    <string name="account_server_included">Входит в тариф. Создать на сайте</string>
+    <string name="account_server_stopped">Остановлен. Запустить на сайте</string>
+    <string name="account_server_running">Работает. Подключить телефон через сайт</string>
+    <string name="setup_account_button">Войти и говорить без компьютера</string>
 </resources>

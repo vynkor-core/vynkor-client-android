@@ -5,7 +5,11 @@ import dev.vynkor.agent.agent.SttRecorder
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-internal class LocalDictationSource(private val engine: SttEngine) : DictationSource {
+internal class LocalDictationSource(
+    private val engine: SttEngine,
+    /** Every recorded chunk, on the recorder thread. */
+    private val onChunk: (FloatArray) -> Unit = {},
+) : DictationSource {
     override suspend fun prepare(): Boolean {
         if (engine.isReady()) return true
         return suspendCancellableCoroutine { continuation ->
@@ -16,7 +20,14 @@ internal class LocalDictationSource(private val engine: SttEngine) : DictationSo
     override fun open(onFailure: () -> Unit): DictationRecording? {
         val session = engine.newSession() ?: return null
         val recorder = SttRecorder()
-        if (!recorder.start(onChunk = { engine.feed(session, it) }, onFailure = onFailure)) {
+        if (!recorder.start(
+                onChunk = {
+                    engine.feed(session, it)
+                    onChunk(it)
+                },
+                onFailure = onFailure,
+            )
+        ) {
             return null
         }
         return object : DictationRecording {

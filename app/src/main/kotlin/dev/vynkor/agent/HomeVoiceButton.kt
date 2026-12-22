@@ -1,5 +1,6 @@
 package dev.vynkor.agent
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -7,7 +8,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.animation.PathInterpolator
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as MaterialR
@@ -19,6 +22,9 @@ import kotlin.math.roundToInt
  * units = outer radius here): surfaceContainerLow disc, primaryContainer
  * ring, scalloped cookie (tertiaryContainer, secondaryContainer at night),
  * surface core and the rounded-square mic key. Scales with available width.
+ *
+ * During a conversation the same shapes move: the cookie turns, and breathes
+ * with the voice it hears or reads. At rest nothing is redrawn.
  */
 class HomeVoiceButton @JvmOverloads constructor(
     context: Context,
@@ -48,6 +54,55 @@ class HomeVoiceButton @JvmOverloads constructor(
             imageTintList = ColorStateList.valueOf(if (value) icon else iconIdle)
             invalidate()
         }
+
+    enum class Mode { IDLE, WAITING, LISTENING, THINKING, SPEAKING }
+
+    var mode: Mode = Mode.IDLE
+        set(value) {
+            if (field == value) return
+            field = value
+            setImageResource(if (value == Mode.IDLE) R.drawable.ic_mic_large else R.drawable.ic_stop_large)
+            invalidate()
+        }
+
+    /** Microphone loudness, 0..1; asked once per frame while listening. */
+    var loudness: () -> Float = { 0f }
+
+    /** Makes room for the text of a conversation. */
+    var compact: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val target = if (value) COMPACT_SCALE else 1f
+            resize?.cancel()
+            if (!isLaidOut || !ValueAnimator.areAnimatorsEnabled()) {
+                sizeScale = target
+                requestLayout()
+                return
+            }
+            resize = ValueAnimator.ofFloat(sizeScale, target).apply {
+                duration = 360
+                interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+                addUpdateListener {
+                    sizeScale = it.animatedValue as Float
+                    requestLayout()
+                }
+                start()
+            }
+        }
+    private var sizeScale = 1f
+    private var resize: ValueAnimator? = null
+
+    private val motion = OrbMotion()
+    private var lastFrameMs = 0L
+
+    /** A short turn as an answer to a touch. */
+    fun nudge() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        motion.kick()
+        invalidate()
+    }
+
     private val keyRect = RectF()
     private var cookiePath = Path()
 
@@ -64,7 +119,7 @@ class HomeVoiceButton @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val availableWidth = MeasureSpec.getSize(widthMeasureSpec)
         val maxSize = (300 * resources.displayMetrics.density).roundToInt()
-        val size = minOf((availableWidth * 0.84f).roundToInt(), maxSize)
+        val size = (minOf((availableWidth * 0.84f).roundToInt(), maxSize) * sizeScale).roundToInt()
         val square = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
         super.onMeasure(square, square)
     }
@@ -78,19 +133,50 @@ class HomeVoiceButton @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        val moving = advance()
         val cx = width / 2f
         val cy = height / 2f
         val radius = minOf(cx, cy)
         paint.color = outer
         canvas.drawCircle(cx, cy, radius, paint)
+        if (motion.waves > 0.01f) drawWaves(canvas, cx, cy, radius)
         paint.color = ring
-        canvas.drawCircle(cx, cy, radius * 0.852f, paint)
+        canvas.drawCircle(cx, cy, radius * RING * motion.ring, paint)
         paint.color = cookie
+        canvas.save()
+        canvas.rotate(motion.angle, cx, cy)
+        canvas.scale(motion.cookie, motion.cookie, cx, cy)
         canvas.drawPath(cookiePath, paint)
+        canvas.restore()
         paint.color = core
         canvas.drawCircle(cx, cy, radius * 0.443f, paint)
         val corner = keyRect.width() / 3f
         canvas.drawRoundRect(keyRect, corner, corner, keyPaint)
         super.onDraw(canvas)
+        if (moving) postInvalidateOnAnimation()
+    }
+
+    /** Two rings running from the edge of the orb outwards, fading on the way. */
+    private fun drawWaves(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
+        for (i in 0..1) {
+            val t = (motion.seconds * 0.7f + i * 0.5f) % 1f
+            paint.color = ColorUtils.setAlphaComponent(ring, (150 * (1 - t) * motion.waves).roundToInt())
+            canvas.drawCircle(cx, cy, radius * (RING + (1f - RING) * t), paint)
+        }
+    }
+
+    /** Moves to the current moment; false when everything has come to rest. */
+    private fun advance(): Boolean {
+        if (!ValueAnimator.areAnimatorsEnabled()) return false
+        val now = SystemClock.uptimeMillis()
+        val passed = if (lastFrameMs == 0L) 16 else (now - lastFrameMs).coerceIn(1, 64)
+        val moving = motion.step(passed / 1000f, mode, if (mode == Mode.LISTENING) loudness() else 0f)
+        lastFrameMs = if (moving) now else 0L
+        return moving
+    }
+
+    private companion object {
+        const val RING = 0.852f
+        const val COMPACT_SCALE = 0.62f
     }
 }

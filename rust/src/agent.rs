@@ -16,7 +16,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use prost::Message;
 use tokio::sync::{mpsc, watch};
 use vynkor_wire::framing::FLAG_RAW_BINARY;
-use vynkor_wire::proto::vynkor::{envelope, ActionRequest, ActionStatus, Envelope, SessionClose};
+use vynkor_wire::proto::vynkor::{
+    envelope, ActionRequest, ActionStatus, CommandStatus, Envelope, KernelCommand, SessionClose,
+};
 
 use crate::caps;
 use crate::error::AgentError;
@@ -337,12 +339,6 @@ impl Agent {
         timeout_ms: u32,
     ) -> ActionReply {
         let action_id = self.next_action_id();
-        let (tx, rx) = std::sync::mpsc::channel::<ActionReply>();
-        {
-            let mut pending = lock(&self.pending);
-            pending.insert(action_id.clone(), tx);
-        }
-
         let req = ActionRequest {
             action_id: action_id.clone(),
             action,
@@ -352,73 +348,22 @@ impl Agent {
             caller_plugin_id: String::new(),
             target_plugin: String::new(),
         };
-        let env = Envelope {
-            payload: Some(envelope::Payload::ActionRequest(req)),
-            ..Default::default()
-        };
-        let mut payload = Vec::new();
-        if env.encode(&mut payload).is_err() {
-            self.take_pending(&action_id);
-            return ActionReply {
-                status: ActionReplyStatus::Local,
-                data_json: Vec::new(),
-                error: "encode request".into(),
-            };
-        }
-        // R-05: an oversized frame would be rejected by the gateway mid-flight
-        // and tear the connection down; fail locally instead.
-        if let Err(e) = check_payload_size(&payload) {
-            self.take_pending(&action_id);
-            return ActionReply {
-                status: ActionReplyStatus::Local,
-                data_json: Vec::new(),
-                error: format!("request rejected: {e}"),
-            };
-        }
+        let payload = envelope::Payload::ActionRequest(req);
+        self.round_trip(&action_id, &target, payload, timeout_ms)
+    }
 
-        let Some(out) = self.live_channel(CHAT_CAP) else {
-            self.take_pending(&action_id);
-            return ActionReply {
-                status: ActionReplyStatus::Local,
-                data_json: Vec::new(),
-                error: "no live chat connection to host".into(),
-            };
-        };
-        if out
-            .try_send(Outbound {
-                frame: build_frame(&target, 0, payload),
-            })
-            .is_err()
-        {
-            self.take_pending(&action_id);
-            return ActionReply {
-                status: ActionReplyStatus::Local,
-                data_json: Vec::new(),
-                error: "send queue full".into(),
-            };
-        }
-
-        let timeout = if timeout_ms == 0 {
-            Duration::from_secs(30) + REQUEST_TIMEOUT_MARGIN
-        } else {
-            Duration::from_millis(timeout_ms as u64) + REQUEST_TIMEOUT_MARGIN
-        };
-        match rx.recv_timeout(timeout) {
-            Ok(reply) => reply,
-            Err(RecvTimeoutError::Timeout) => {
-                self.take_pending(&action_id);
-                ActionReply {
-                    status: ActionReplyStatus::Timeout,
-                    data_json: Vec::new(),
-                    error: "request timed out".into(),
-                }
-            }
-            Err(RecvTimeoutError::Disconnected) => ActionReply {
-                status: ActionReplyStatus::Local,
-                data_json: Vec::new(),
-                error: "connection dropped".into(),
-            },
-        }
+    /// Run a read-only kernel command (`list_plugins`, `health_check`, …) and
+    /// block for its ack. The host decides by this device's grants; without
+    /// one the reply is `PermissionDenied`. Same threading rule as
+    /// [`Agent::request`].
+    pub fn kernel_command(&self, command: String, timeout_ms: u32) -> ActionReply {
+        let command_id = self.next_action_id();
+        let payload = envelope::Payload::KernelCommand(KernelCommand {
+            command_id: command_id.clone(),
+            command,
+            params_json: Vec::new(),
+        });
+        self.round_trip(&command_id, "kernel", payload, timeout_ms)
     }
 
     /// CD-03: send an `ActionRequest{streaming: true}` and route its
@@ -633,6 +578,49 @@ impl Agent {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
         format!("act-{ts}-{seq}")
+    }
+
+    /// Sends one envelope and waits for the reply filed under `id`.
+    fn round_trip(
+        &self,
+        id: &str,
+        target: &str,
+        payload: envelope::Payload,
+        timeout_ms: u32,
+    ) -> ActionReply {
+        let (tx, rx) = std::sync::mpsc::channel::<ActionReply>();
+        lock(&self.pending).insert(id.to_string(), tx);
+        // R-05: the size check inside keeps an oversized frame from tearing
+        // the connection down mid-flight
+        if let Err(error) = self.send_chat_envelope(target, payload) {
+            self.take_pending(id);
+            return ActionReply {
+                status: ActionReplyStatus::Local,
+                data_json: Vec::new(),
+                error,
+            };
+        }
+        let timeout = if timeout_ms == 0 {
+            Duration::from_secs(30) + REQUEST_TIMEOUT_MARGIN
+        } else {
+            Duration::from_millis(timeout_ms as u64) + REQUEST_TIMEOUT_MARGIN
+        };
+        match rx.recv_timeout(timeout) {
+            Ok(reply) => reply,
+            Err(RecvTimeoutError::Timeout) => {
+                self.take_pending(id);
+                ActionReply {
+                    status: ActionReplyStatus::Timeout,
+                    data_json: Vec::new(),
+                    error: "request timed out".into(),
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => ActionReply {
+                status: ActionReplyStatus::Local,
+                data_json: Vec::new(),
+                error: "connection dropped".into(),
+            },
+        }
     }
 
     fn take_pending(&self, action_id: &str) -> Option<StdSender<ActionReply>> {
@@ -1045,6 +1033,21 @@ impl Agent {
                     );
                 }
             }
+            Some(envelope::Payload::KernelCommandAck(ack)) => {
+                if let Some(tx) = self.take_pending(&ack.command_id) {
+                    let _ = tx.send(ActionReply {
+                        status: match CommandStatus::try_from(ack.status) {
+                            Ok(CommandStatus::CommandOk) => ActionReplyStatus::Ok,
+                            Ok(CommandStatus::CommandPermissionDenied) => {
+                                ActionReplyStatus::PermissionDenied
+                            }
+                            _ => ActionReplyStatus::Error,
+                        },
+                        data_json: ack.data_json,
+                        error: ack.error,
+                    });
+                }
+            }
             Some(envelope::Payload::AudioStreamChunk(chunk)) => {
                 if cap != "speaker" {
                     tracing::warn!(cap, "audio stream to non-speaker, dropping");
@@ -1435,6 +1438,42 @@ mod tests {
             vec!["accepted:{}", "chunk0:hi", "closed:done"]
         );
         assert!(lock(&agent.streams).is_empty());
+    }
+
+    #[tokio::test]
+    async fn kernel_command_ack_resolves_the_waiting_call() {
+        let agent = Arc::new(Agent::new(test_config()));
+        let (out, _rx) = mpsc::channel(8);
+        for (id, status, denied) in [
+            ("c1", CommandStatus::CommandOk, false),
+            ("c2", CommandStatus::CommandPermissionDenied, true),
+        ] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            lock(&agent.pending).insert(id.into(), tx);
+            let ack =
+                envelope::Payload::KernelCommandAck(vynkor_wire::proto::vynkor::KernelCommandAck {
+                    command_id: id.into(),
+                    status: status as i32,
+                    data_json: b"[]".to_vec(),
+                    error: String::new(),
+                });
+            agent.dispatch_inbound(&inbound(ack), CHAT_CAP, &out).await;
+            let reply = rx.try_recv().expect("resolved");
+            assert_eq!(
+                matches!(reply.status, ActionReplyStatus::PermissionDenied),
+                denied
+            );
+            assert_eq!(reply.data_json, b"[]");
+        }
+        assert!(lock(&agent.pending).is_empty());
+    }
+
+    #[test]
+    fn kernel_command_without_a_connection_fails_locally() {
+        let agent = Agent::new(test_config());
+        let reply = agent.kernel_command("list_plugins".into(), 50);
+        assert!(matches!(reply.status, ActionReplyStatus::Local));
+        assert!(lock(&agent.pending).is_empty());
     }
 
     #[tokio::test]

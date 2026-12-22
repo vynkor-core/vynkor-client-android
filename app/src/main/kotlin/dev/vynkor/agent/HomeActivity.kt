@@ -1,28 +1,83 @@
 package dev.vynkor.agent
 
+import android.Manifest
+import android.content.ContentUris
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.provider.CalendarContract
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
+import com.google.android.material.chip.Chip
+import dev.vynkor.agent.HomeTalk.Stage
 import dev.vynkor.agent.agent.AgentHolder
+import dev.vynkor.agent.agent.AiClient
+import dev.vynkor.agent.agent.AiModel
 import dev.vynkor.agent.agent.AppPrefs
+import dev.vynkor.agent.agent.ChatStore
+import dev.vynkor.agent.agent.HostProfile
+import dev.vynkor.agent.agent.HostSkills
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.Speakable
 import dev.vynkor.agent.databinding.ActivityHomeBinding
+import dev.vynkor.agent.databinding.ItemHomeRowBinding
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
+import io.noties.markwon.ext.tables.TablePlugin
+import io.noties.markwon.linkify.LinkifyPlugin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
+/** The first screen: talk to the computer right here, and what the day looks like. */
 class HomeActivity : AppCompatActivity() {
     private lateinit var binding: ActivityHomeBinding
+    private lateinit var talk: HomeTalk
     private val connection = HostConnectionStarter(this)
     private var autoConnectedProfile: String? = null
     private lateinit var appliedAccent: String
+    private var hostModels: List<AiModel> = emptyList()
+    private var shownStage = Stage.IDLE
+    private var shownAnswer: Pair<String, Boolean>? = null
+    private val markdown by lazy {
+        Markwon.builder(this)
+            .usePlugin(StrikethroughPlugin.create())
+            .usePlugin(TablePlugin.create(this))
+            .usePlugin(LinkifyPlugin.create())
+            .build()
+    }
+
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) talk.tap() else snack(R.string.mic_permission_denied)
+    }
+    private val calendarPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // asked and refused: do not keep asking on every visit
+        if (!granted) AppPrefs.hideCalendarHint(this)
+        renderToday()
+    }
+
+    /** Back leaves the conversation first, then the app. */
+    private val backFromTalk = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = talk.close()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         appliedAccent = AppPrefs.accent(this)
@@ -31,36 +86,41 @@ class HomeActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // a selectable text scrolls inside itself as it grows, cutting off its first line
+        binding.talkAnswer.setOnScrollChangeListener { v, _, y, _, _ -> if (y != 0) v.scrollTo(0, 0) }
         applyHomeLayout()
         bindPrimaryNavigation(binding.root, binding.primaryNavigation.root, R.id.home_current)
+        talk = HomeTalk(this, { hostModels }, ::renderTalk)
+        onBackPressedDispatcher.addCallback(this, backFromTalk)
 
-        binding.voice.setOnClickListener {
-            if (!AppLock.unlocked) return@setOnClickListener
-            if (ProfileStore.active(this) == null) {
-                openHosts()
-            } else {
-                startActivity(Intent(this, ChatActivity::class.java)
-                    .putExtra(ChatActivity.EXTRA_NEW_CHAT, true)
-                    .putExtra(ChatActivity.EXTRA_AUTO_ACTION, ChatActivity.AUTO_VOICE))
-            }
+        binding.voice.loudness = { talk.loudness }
+        binding.voice.setOnClickListener { onOrb() }
+        binding.talkOpen.setOnClickListener { openTalkInChats() }
+        binding.talkClose.setOnClickListener { talk.close() }
+        binding.connectAction.setOnClickListener { openHosts() }
+        binding.accountAction.setOnClickListener {
+            if (AppLock.unlocked) startActivity(Intent(this, AccountActivity::class.java))
         }
-        binding.suggestToday.setOnClickListener { openSuggestion(R.string.home_suggest_today) }
-        binding.suggestMail.setOnClickListener { openSuggestion(R.string.home_suggest_mail) }
-        binding.hostCard.setOnClickListener { openHosts() }
-        binding.hostAction.setOnClickListener {
-            if (!AppLock.unlocked) return@setOnClickListener
-            val status = AgentHolder.hostStatus.value
-            if (ProfileStore.active(this) == null || status is HostStatus.Connected) {
-                openHosts()
-            } else if (status !is HostStatus.Connecting) {
-                connection.start(retry = status is HostStatus.Unreachable || status is HostStatus.Reconnecting)
-            }
-        }
+        binding.hostCard.setOnClickListener { onHostPill() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                AgentHolder.hostStatus.collect { renderHost(it) }
+                AgentHolder.hostStatus.collect {
+                    renderHost(linkStatus())
+                    if (it is HostStatus.Connected) learnHost()
+                }
             }
         }
+        CloudChat.enroll(this)
+        savedInstanceState?.getString(STATE_CHAT)?.let(talk::restore)
+        if (savedInstanceState == null && !AppPrefs.wizardCompleted(this) && ProfileStore.list(this).isEmpty()) {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
+    }
+
+    /** Another one to talk to was chosen: show who it is, not the place scrolled to before. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0) binding.homeScroll.scrollTo(0, 0)
     }
 
     override fun onStart() {
@@ -79,12 +139,31 @@ class HomeActivity : AppCompatActivity() {
         }
         val profile = ProfileStore.active(this)
         binding.homeTitle.text = greeting()
-        renderHost(AgentHolder.hostStatus.value)
-        if (profile != null && profile.id != autoConnectedProfile && AgentHolder.agent == null) {
+        renderHost(linkStatus())
+        renderSuggestions()
+        renderToday()
+        renderRecent()
+        talk.onResume()
+        if (profile != null && !profile.cloud && profile.id != autoConnectedProfile && AgentHolder.agent == null) {
             autoConnectedProfile = profile.id
             connection.start()
         }
         if (profile == null) autoConnectedProfile = null
+    }
+
+    override fun onStop() {
+        super.onStop()
+        talk.onStop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        talk.destroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (talk.open) outState.putString(STATE_CHAT, talk.savedChatId)
     }
 
     override fun onRequestPermissionsResult(
@@ -109,60 +188,303 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    /** Suggestion chips prefill a new chat; the user still presses send. */
-    private fun openSuggestion(prompt: Int) {
+    // ------------------------------------------------------- conversation
+
+    private fun onOrb() {
         if (!AppLock.unlocked) return
-        if (ProfileStore.active(this) == null) {
-            openHosts()
-            return
+        binding.voice.nudge()
+        when {
+            ProfileStore.active(this) == null -> openHosts()
+            !talk.open && linkStatus() !is HostStatus.Connected -> reconnect()
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED &&
+                talk.stage in setOf(Stage.IDLE, Stage.ANSWERED) -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            else -> talk.tap()
         }
-        startActivity(Intent(this, ChatActivity::class.java)
-            .putExtra(ChatActivity.EXTRA_NEW_CHAT, true)
-            .putExtra(ChatActivity.EXTRA_PROMPT, getString(prompt)))
     }
 
-    private fun openHosts() {
-        if (AppLock.unlocked) startActivity(
-            Intent(this, HostsActivity::class.java),
+    private fun renderTalk() {
+        val stage = talk.stage
+        if (stage != shownStage) {
+            TransitionManager.beginDelayedTransition(
+                binding.homeContent,
+                // the orb resizes itself
+                AutoTransition().setDuration(220).excludeTarget(binding.voice, true),
+            )
+            if (AppPrefs.hapticsEnabled(this) && stage in setOf(Stage.LISTENING, Stage.RECOGNIZING)) {
+                binding.voice.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+            if (shownStage == Stage.IDLE) binding.homeScroll.smoothScrollTo(0, 0)
+        }
+        shownStage = stage
+        val open = talk.open
+        backFromTalk.isEnabled = open
+        binding.root.keepScreenOn = open && stage != Stage.ANSWERED
+        binding.voice.compact = open
+        binding.voice.mode = when (stage) {
+            Stage.IDLE, Stage.ANSWERED -> HomeVoiceButton.Mode.IDLE
+            Stage.PREPARING, Stage.RECOGNIZING -> HomeVoiceButton.Mode.WAITING
+            Stage.LISTENING -> HomeVoiceButton.Mode.LISTENING
+            Stage.THINKING -> HomeVoiceButton.Mode.THINKING
+            Stage.SPEAKING -> HomeVoiceButton.Mode.SPEAKING
+        }
+        binding.homeTitle.isVisible = !open
+        binding.homeSuggestions.isVisible = !open && ProfileStore.active(this) != null
+        binding.homeTodaySection.isVisible = !open
+        binding.talkPanel.isVisible = open
+        binding.talkQuestion.isVisible = talk.question.isNotBlank()
+        binding.talkQuestion.text = talk.question
+        binding.talkAnswer.isVisible = talk.answer.isNotBlank()
+        // set only when it changed, so a selection survives a change of stage
+        val shown = talk.answer to talk.failed
+        if (shown != shownAnswer) {
+            shownAnswer = shown
+            if (talk.failed) binding.talkAnswer.text = talk.answer
+            else markdown.setMarkdown(binding.talkAnswer, talk.answer)
+        }
+        binding.talkAnswer.setBackgroundResource(if (talk.failed) R.drawable.bubble_error else R.drawable.bg_banner)
+        binding.talkOpen.isVisible = stage != Stage.LISTENING && stage != Stage.PREPARING && talk.question.isNotBlank()
+        renderVoiceLabel()
+        if (!open) renderRecent()
+    }
+
+    private fun renderVoiceLabel() {
+        val status = linkStatus()
+        val label = when (talk.stage) {
+            Stage.IDLE -> when {
+                ProfileStore.active(this) == null -> getString(R.string.home_subtitle_no_host)
+                status is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
+                status is HostStatus.Connected -> getString(R.string.home_subtitle)
+                status is HostStatus.Idle -> getString(R.string.home_subtitle_offline)
+                else -> getString(R.string.status_connecting)
+            }
+            Stage.PREPARING -> getString(R.string.talk_preparing)
+            Stage.LISTENING -> getString(R.string.talk_listening)
+            Stage.RECOGNIZING -> getString(R.string.talk_recognizing)
+            Stage.THINKING -> getString(R.string.talk_thinking)
+            Stage.SPEAKING -> getString(R.string.talk_speaking)
+            Stage.ANSWERED -> getString(R.string.talk_answered)
+        }
+        binding.voiceLabel.text = label
+        binding.voiceLabel.gravity = if (talk.open) android.view.Gravity.CENTER_HORIZONTAL else android.view.Gravity.START
+        binding.voice.contentDescription = when {
+            ProfileStore.active(this) == null -> getString(R.string.home_link_host)
+            talk.stage == Stage.IDLE -> getString(R.string.home_voice)
+            else -> label
+        }
+    }
+
+    private fun openTalkInChats() {
+        val intent = Intent(this, ChatActivity::class.java)
+        val saved = talk.savedChatId
+        if (saved != null) {
+            intent.putExtra(ChatActivity.EXTRA_CHAT_ID, saved).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        } else {
+            intent.putExtra(ChatActivity.EXTRA_NEW_CHAT, true).putExtra(ChatActivity.EXTRA_PROMPT, talk.question)
+        }
+        talk.close()
+        startActivity(intent)
+    }
+
+    // -------------------------------------------------------- suggestions
+
+    /** Asks the computer what it can do and which models it has. */
+    private fun learnHost() {
+        val agent = AgentHolder.agent ?: return
+        val profile = ProfileStore.active(this) ?: return
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { HostSkills.refresh(applicationContext, agent, profile.id) }
+            if (ProfileStore.active(this@HomeActivity)?.id != profile.id) return@launch
+            renderSuggestions()
+            if (profile.usesAgent) return@launch
+            hostModels = withContext(Dispatchers.IO) { runCatching { AiClient.listModels(agent) }.getOrDefault(emptyList()) }
+        }
+    }
+
+    private fun renderSuggestions() {
+        val profile = ProfileStore.active(this)
+        binding.homeSuggestions.isVisible = profile != null && !talk.open
+        if (profile == null) return
+        val now = Calendar.getInstance()
+        val hour = now.get(Calendar.HOUR_OF_DAY)
+        val picked = Suggestions.pick(
+            HostSkills.known(this, profile.id),
+            profile.usesAgent,
+            hour,
+            seed = now.get(Calendar.DAY_OF_YEAR) * 24L + hour,
         )
+        if (binding.homeSuggestions.tag == picked) return
+        binding.homeSuggestions.tag = picked
+        binding.homeSuggestions.removeAllViews()
+        picked.forEach { suggestion ->
+            val chip = layoutInflater.inflate(R.layout.item_suggestion_chip, binding.homeSuggestions, false) as Chip
+            chip.setText(suggestion.text)
+            chip.setChipIconResource(suggestion.icon)
+            chip.chipIconSize = 18 * resources.displayMetrics.density
+            chip.chipIconTint = ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    chip, com.google.android.material.R.attr.colorOnSurfaceVariant,
+                ),
+            )
+            chip.isChipIconVisible = true
+            chip.setOnClickListener { if (AppLock.unlocked) talk.ask(getString(suggestion.text)) }
+            binding.homeSuggestions.addView(chip)
+        }
+    }
+
+    // -------------------------------------------------------------- today
+
+    private fun renderToday() {
+        val hasHost = ProfileStore.active(this) != null
+        binding.connectCard.isVisible = !hasHost
+        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMM")
+        binding.todayTitle.text = getString(R.string.home_today_fmt, DateFormat.format(pattern, Date()))
+        if (!TodayEvents.allowed(this)) {
+            binding.todayBlock.isVisible = !AppPrefs.calendarHintHidden(this)
+            binding.todayRows.removeAllViews()
+            row(binding.todayRows, null, R.drawable.ic_calendar_today, getString(R.string.home_calendar_ask),
+                getString(R.string.home_calendar_ask_hint), onDismiss = {
+                    AppPrefs.hideCalendarHint(this)
+                    renderToday()
+                }) { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
+            return
+        }
+        binding.todayBlock.isVisible = true
+        lifecycleScope.launch {
+            val events = withContext(Dispatchers.IO) {
+                runCatching { TodayEvents.load(applicationContext) }.getOrDefault(emptyList())
+            }
+            binding.todayRows.removeAllViews()
+            if (events.isEmpty()) {
+                row(binding.todayRows, null, R.drawable.ic_check_circle, getString(R.string.home_free_day), "") {
+                    openDay()
+                }
+            }
+            val time = DateFormat.getTimeFormat(this@HomeActivity)
+            events.forEach { event ->
+                val until = if (event.allDay) getString(R.string.home_all_day)
+                else getString(R.string.home_until_fmt, time.format(Date(event.end)))
+                row(
+                    binding.todayRows,
+                    if (event.allDay) null else time.format(Date(event.start)),
+                    R.drawable.ic_calendar_today,
+                    event.title.ifBlank { getString(R.string.home_untitled_event) },
+                    listOf(until, event.place).filter { it.isNotBlank() }.joinToString(" · "),
+                ) { view(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.start)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)) }
+            }
+        }
+    }
+
+    private fun openDay() = view(
+        Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(
+            CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build(), System.currentTimeMillis(),
+        )),
+    )
+
+    private fun view(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            snack(R.string.home_no_calendar_app)
+        }
+    }
+
+    private fun renderRecent() {
+        val profile = ProfileStore.active(this)
+        val chats = profile?.let { ChatStore.list(this, it.id) }.orEmpty()
+            .filter { it.messages.isNotEmpty() }
+            .sortedByDescending { it.updatedAt }
+            .take(3)
+        binding.recentBlock.isVisible = chats.isNotEmpty()
+        binding.recentRows.removeAllViews()
+        chats.forEach { chat ->
+            val now = System.currentTimeMillis()
+            val ago = if (now - chat.updatedAt < DateUtils.MINUTE_IN_MILLIS) getString(R.string.just_now)
+            else DateUtils.getRelativeTimeSpanString(chat.updatedAt, now, DateUtils.MINUTE_IN_MILLIS)
+            val last = Speakable.of(chat.messages.last().content.take(200)).replace('\n', ' ')
+            row(
+                binding.recentRows, null, R.drawable.ic_chat,
+                chat.title.ifBlank { getString(R.string.new_chat) },
+                listOf(ago, last).filter { it.isNotBlank() }.joinToString(" · "),
+            ) {
+                startActivity(Intent(this, ChatActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id))
+            }
+        }
+    }
+
+    private fun row(
+        parent: ViewGroup,
+        time: String?,
+        icon: Int,
+        title: String,
+        subtitle: String,
+        onDismiss: (() -> Unit)? = null,
+        onClick: () -> Unit,
+    ) {
+        val row = ItemHomeRowBinding.inflate(layoutInflater, parent, true)
+        row.rowTime.isVisible = time != null
+        row.rowTime.text = time
+        row.rowIcon.isVisible = time == null
+        row.rowIcon.setImageResource(icon)
+        row.rowTitle.text = title
+        row.rowSubtitle.text = subtitle
+        row.rowSubtitle.isVisible = subtitle.isNotBlank()
+        row.rowDismiss.isVisible = onDismiss != null
+        row.rowDismiss.setOnClickListener { onDismiss?.invoke() }
+        row.root.setOnClickListener { if (AppLock.unlocked) onClick() }
+    }
+
+    // ----------------------------------------------------------- computer
+
+    private fun openHosts() {
+        if (AppLock.unlocked) startActivity(Intent(this, HostsActivity::class.java))
+    }
+
+    private fun onHostPill() {
+        if (!AppLock.unlocked) return
+        when (linkStatus()) {
+            is HostStatus.Connected, HostStatus.Connecting -> openHosts()
+            else -> if (ProfileStore.active(this) == null) openHosts() else reconnect()
+        }
+    }
+
+    private fun linkStatus() = ProfileStore.active(this).link(AgentHolder.hostStatus.value)
+
+    private fun reconnect() {
+        val status = linkStatus()
+        if (status is HostStatus.Connecting) return
+        connection.start(retry = status is HostStatus.Unreachable || status is HostStatus.Reconnecting)
     }
 
     private fun renderHost(status: HostStatus) {
-        val profile = ProfileStore.active(this)
-        binding.hostTitle.text = profile?.name?.ifBlank { getString(R.string.unnamed_profile) }
-            ?: getString(R.string.home_link_host)
-        binding.hostStatus.text = if (profile == null) {
-            getString(R.string.no_profile)
-        } else {
-            when (status) {
-                HostStatus.Connected -> getString(R.string.status_connected)
-                HostStatus.Connecting -> getString(R.string.status_connecting)
-                HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
-                is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
-                HostStatus.Idle -> getString(R.string.status_disconnected)
-            }
+        val profile: HostProfile? = ProfileStore.active(this)
+        binding.hostCard.isVisible = profile != null
+        val name = profile?.name?.ifBlank { null } ?: getString(R.string.unnamed_profile)
+        val state = when (status) {
+            HostStatus.Connected -> null
+            HostStatus.Connecting -> getString(R.string.status_connecting)
+            HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
+            is HostStatus.Unreachable -> getString(R.string.retry)
+            HostStatus.Idle -> getString(R.string.connect_button)
         }
-        binding.hostAction.setText(
-            when {
-                profile == null -> R.string.home_pair_host
-                status is HostStatus.Connected -> R.string.hosts_manage_row
-                status is HostStatus.Connecting -> R.string.status_connecting
-                status is HostStatus.Reconnecting || status is HostStatus.Unreachable -> R.string.retry
-                else -> R.string.connect_button
-            },
-        )
-        binding.hostAction.isEnabled = profile == null || status !is HostStatus.Connecting
-        val statusColor = when {
-            profile == null -> R.color.disconnected
-            status is HostStatus.Connected -> R.color.connected
-            status is HostStatus.Connecting || status is HostStatus.Reconnecting -> R.color.connecting
-            status is HostStatus.Unreachable -> R.color.unreachable
+        binding.hostTitle.text = listOfNotNull(name, state).joinToString(" · ")
+        binding.hostCard.contentDescription =
+            "$name, ${if (state == null) getString(R.string.status_connected) else state}"
+        val color = when (status) {
+            is HostStatus.Connected -> R.color.connected
+            is HostStatus.Connecting, HostStatus.Reconnecting -> R.color.connecting
+            is HostStatus.Unreachable -> R.color.unreachable
             else -> R.color.disconnected
         }
-        binding.hostDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, statusColor))
-        val voiceLabel = if (profile == null) R.string.home_link_host else R.string.home_voice
-        binding.voice.contentDescription = getString(voiceLabel)
+        binding.hostDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, color))
         binding.voice.connected = profile != null && status is HostStatus.Connected
-        binding.voiceLabel.setText(if (profile == null) R.string.home_subtitle_no_host else R.string.home_subtitle)
+        renderVoiceLabel()
+    }
+
+    private companion object {
+        const val STATE_CHAT = "home_chat"
     }
 }

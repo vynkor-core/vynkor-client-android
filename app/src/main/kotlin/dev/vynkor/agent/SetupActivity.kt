@@ -32,9 +32,9 @@ import dev.vynkor.agent.databinding.ItemWizardPermBinding
 import kotlinx.coroutines.launch
 
 /**
- * First-launch wizard: welcome → pair via QR or manual form →
- * progressive permissions with explanations → live first connection.
- * Auto-shown by MainActivity while no host profile exists and the wizard
+ * First-launch wizard: welcome → where the QR code
+ * is → pair via QR or manual form → progressive permissions with explanations → live first connection.
+ * Auto-shown by HomeActivity while no host profile exists and the wizard
  * was not completed or skipped; every step says what stays optional.
  */
 class SetupActivity : AppCompatActivity() {
@@ -131,6 +131,10 @@ class SetupActivity : AppCompatActivity() {
             return
         }
 
+        binding.guide.start(this)
+        binding.wizardAccount.setOnClickListener { startActivity(Intent(this, AccountActivity::class.java)) }
+        binding.wizardStart.setOnClickListener { showStep(STEP_GUIDE) }
+        binding.guideBack.setOnClickListener { showStep(STEP_WELCOME) }
         binding.wizardScan.setOnClickListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
                 PackageManager.PERMISSION_GRANTED
@@ -146,19 +150,29 @@ class SetupActivity : AppCompatActivity() {
         binding.manualDeviceId.setText(DeviceIdentity.deviceId(this).ifBlank { suggestDeviceId() })
         binding.manualUserId.setText("default")
         binding.manualSave.setOnClickListener { saveManual() }
-        binding.manualBack.setOnClickListener { showStep(STEP_WELCOME) }
+        binding.manualBack.setOnClickListener { showStep(STEP_GUIDE) }
 
         binding.permsContinue.setOnClickListener { startConnection() }
         renderPermissionRows()
 
         binding.connectOpen.setOnClickListener {
-            startActivity(Intent(this, ChatActivity::class.java))
+            // Home is underneath; the first conversation starts there
             finish()
         }
         binding.connectBack.setOnClickListener { showStep(STEP_PERMS) }
 
+        onBackPressedDispatcher.addCallback(this, backToStart)
         observeConnection()
         showStep(STEP_WELCOME)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // signed in instead of pairing: there is someone to talk to already
+        if (ProfileStore.list(this).any { it.cloud } && binding.wizardFlipper.displayedChild == STEP_WELCOME) {
+            AppPrefs.setWizardCompleted(this)
+            finish()
+        }
     }
 
     private fun scanOptions() = ScanOptions()
@@ -279,8 +293,15 @@ class SetupActivity : AppCompatActivity() {
 
     // -------------------------------------------------------------- steps
 
+    /** System back walks the steps before pairing instead of leaving the wizard. */
+    private val backToStart = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() =
+            showStep(if (binding.wizardFlipper.displayedChild == STEP_MANUAL) STEP_GUIDE else STEP_WELCOME)
+    }
+
     private fun showStep(step: Int) {
         binding.wizardFlipper.displayedChild = step
+        backToStart.isEnabled = step == STEP_GUIDE || step == STEP_MANUAL
     }
 
     private companion object {
@@ -288,5 +309,6 @@ class SetupActivity : AppCompatActivity() {
         const val STEP_MANUAL = 1
         const val STEP_PERMS = 2
         const val STEP_CONNECT = 3
+        const val STEP_GUIDE = 4
     }
 }

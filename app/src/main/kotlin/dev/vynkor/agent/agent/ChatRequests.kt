@@ -17,8 +17,8 @@ import kotlinx.coroutines.withContext
  * Requests used to run in the chat activity's lifecycleScope: rotating the
  * phone (or a theme/language switch) mid-request cancelled the coroutine and
  * the host's reply was silently dropped. Here the request outlives the
- * activity. Its reply goes to the attached [Listener]; with none attached
- * (activity being recreated, or closed) it is written straight into the chat
+ * activity. Its reply goes to the attached [Listener] that shows the chat;
+ * with none (activity being recreated, or closed) it is written straight into the chat
  * so the next screen that opens it sees the answer.
  *
  * One request at a time, like the composer UI. All state is touched on the
@@ -43,8 +43,11 @@ object ChatRequests {
     data class PendingConfirm(val profileId: String, val chatId: String, val confirm: Reply.Confirm)
 
     fun interface Listener {
-        /** Called on the main thread; the listener owns persisting the reply. */
-        fun onReply(profileId: String, chatId: String, reply: Reply)
+        /**
+         * Called on the main thread. True: this screen shows the chat and
+         * persists the reply; false: not its chat, ask the next one.
+         */
+        fun onReply(profileId: String, chatId: String, reply: Reply): Boolean
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -70,17 +73,19 @@ object ChatRequests {
     var pendingConfirm: PendingConfirm? = null
         private set
 
-    private var listener: Listener? = null
+    /** Open screens, the latest first: Home and a chat can both be alive. */
+    private val listeners = ArrayDeque<Listener>()
 
     /** Bumped per request and on abort: stale replies are dropped. */
     private var seq = 0
 
     fun attach(l: Listener) {
-        listener = l
+        listeners.remove(l)
+        listeners.addFirst(l)
     }
 
     fun detach(l: Listener) {
-        if (listener === l) listener = null
+        listeners.remove(l)
     }
 
     /** Starts [call] off the main thread; false while another request runs. */
@@ -145,11 +150,7 @@ object ChatRequests {
     private fun deliver(app: Context, profileId: String, chatId: String, reply: Reply) {
         if (reply is Reply.Error) EventLog.push("ai", "completion failed: ${reply.message}")
         if (reply is Reply.Confirm) pendingConfirm = PendingConfirm(profileId, chatId, reply)
-        val l = listener
-        if (l != null) {
-            l.onReply(profileId, chatId, reply)
-            return
-        }
+        if (listeners.toList().any { it.onReply(profileId, chatId, reply) }) return
         val message = when (reply) {
             is Reply.Text -> ChatMessage("assistant", reply.content)
             is Reply.Error -> ChatMessage("error", reply.message)
