@@ -94,6 +94,20 @@ To try updates on an emulator, build two debug APKs with
 `-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
 `-PtestVersionCode=N`, and serve the newer one with a manifest.
 
+Lessons from 0.1.0 and 0.1.1:
+
+- Download the published APKs back, compare them with `SHA256SUMS`, and install
+  the new version over the previous published one.
+- An upload is about 470 MB. If it stops halfway, run the script again: it
+  finishes a partial upload of the same files.
+- In scripts with `pipefail`, `grep -q` on a long output exits early and the
+  whole pipe reads as a failure. It made the script refuse a good APK.
+- "Package appears to be invalid" can mean a damaged download: on Android 13 a
+  few changed bytes give this message, a wrong CPU gives "isn't compatible".
+  Compare the checksum first, then try the universal APK.
+- Moving a phone from a debug build to a release one deletes its data. Export
+  the chats first (**Settings → Data**); a restore replaces what is there.
+
 Run the release build on a phone before shipping it: R8 has broken what debug
 builds never showed (the JNA bridge needs the rules in `app/proguard-rules.pro`).
 
