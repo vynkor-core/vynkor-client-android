@@ -12,10 +12,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -28,6 +29,7 @@ import dev.vynkor.agent.agent.PairingPayload
 import dev.vynkor.agent.agent.ProfileStore
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityHostsBinding
+import dev.vynkor.agent.databinding.SheetPairGuideBinding
 
 /**
  * Hosts management: the profile list, QR pairing and manual add/edit.
@@ -76,15 +78,9 @@ class HostsActivity : AppCompatActivity() {
         applyInsetPadding()
 
         binding.back.setOnClickListener { finish() }
-        binding.scan.setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                launchScanner()
-            } else {
-                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-        }
+        binding.scan.setOnClickListener { scan() }
+        binding.whereQr.setOnClickListener { showGuide() }
+        binding.guide.start(this)
 
         adapter = ProfileAdapter(
             onSelect = { profile ->
@@ -141,6 +137,30 @@ class HostsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+    }
+
+    private fun scan() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launchScanner()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun showGuide() {
+        val sheet = BottomSheetDialog(this)
+        val content = SheetPairGuideBinding.inflate(layoutInflater)
+        content.guide.start(this)
+        content.sheetScan.setOnClickListener {
+            sheet.dismiss()
+            scan()
+        }
+        sheet.setContentView(content.root)
+        sheet.behavior.skipCollapsed = true
+        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        sheet.show()
     }
 
     private fun launchScanner() {
@@ -208,7 +228,13 @@ class HostsActivity : AppCompatActivity() {
 
     private fun refresh() {
         val active = ProfileStore.active(this)
-        adapter.submit(ProfileStore.list(this), active?.id)
+        CloudChat.enroll(this)
+        val hosts = ProfileStore.list(this)
+        adapter.submit(hosts, active?.id)
+        // the first visit starts with where to find the code
+        binding.profiles.isVisible = hosts.isNotEmpty()
+        binding.noHosts.isVisible = hosts.isEmpty()
+        binding.whereQr.isVisible = hosts.isNotEmpty()
     }
 
     companion object {

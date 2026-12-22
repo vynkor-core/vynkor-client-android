@@ -3,6 +3,7 @@ package dev.vynkor.agent
 import androidx.appcompat.app.AppCompatActivity
 import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.AgentService
+import dev.vynkor.agent.agent.ProfileStore
 
 /** Starts the foreground service after its runtime permission prompt resolves. */
 internal class HostConnectionStarter(private val activity: AppCompatActivity) {
@@ -11,7 +12,7 @@ internal class HostConnectionStarter(private val activity: AppCompatActivity) {
     private var restartAfterPermission = false
 
     fun start(retry: Boolean = false) {
-        if (isAwaitingPermissions) return
+        if (isAwaitingPermissions || ProfileStore.active(activity)?.cloud == true) return
         restartAfterPermission = retry
         isAwaitingPermissions = AgentPermissions.requestIfNeeded(activity, REQUEST_PERMISSIONS)
         if (!isAwaitingPermissions) AgentService.start(activity, restart = retry)

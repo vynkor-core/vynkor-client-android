@@ -15,7 +15,8 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "dev.vynkor.agent"
+        // what the system and stores know the app by; the Kotlin namespace is separate
+        applicationId = "win.vynkor.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -102,7 +103,7 @@ kotlin {
 }
 
 // Self-describing copies of the APKs in dist/:
-// dist/vynkor-agent-v0.1.0-arm64-v8a-debug.apk. Uses the public variant API
+// dist/vynkor-orb-v0.1.0-arm64-v8a-debug.apk. Uses the public variant API
 // (the old applicationVariants/outputFileName hook is gone in AGP 9); the
 // build outputs keep their default app-<abi>-<variant>.apk names, which is
 // what scripts/install-device.sh looks for.
@@ -121,7 +122,7 @@ androidComponents {
                 built.elements.forEach { el ->
                     val src = File(el.outputFile)
                     val abi = src.name.removePrefix("app-").substringBeforeLast("-$variantName")
-                    val name = "vynkor-agent-v${el.versionName ?: "0"}-$abi-$variantName.apk"
+                    val name = "vynkor-orb-v${el.versionName ?: "0"}-$abi-$variantName.apk"
                     src.copyTo(distDir.file(name).asFile, overwrite = true)
                 }
             }

@@ -39,29 +39,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val connection = HostConnectionStarter(this)
 
-    /**
-     * First launch with no host profile → onboarding wizard.
-     * Skipped permanently once a profile exists or the user opted out.
-     */
-    private fun maybeLaunchWizard() {
-        if (!AppPrefs.wizardCompleted(this) && ProfileStore.list(this).isEmpty()) {
-            startActivity(Intent(this, SetupActivity::class.java))
-        }
-    }
-
-    private fun scanOptions() = com.journeyapps.barcodescanner.ScanOptions()
-        .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
-        .setPrompt(getString(R.string.scan_prompt))
-        .setBeepEnabled(false)
-        .setOrientationLocked(true)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         AppPrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         WidgetSync.pushAll(this)
-        // First launch with no profile -> wizard (kept after super so
-        // startActivity sees an attached activity).
-        maybeLaunchWizard()
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -75,7 +56,7 @@ class MainActivity : AppCompatActivity() {
         binding.rowNotifications.bind(R.drawable.ic_notifications, R.string.notifications_title) {
             open(NotificationFilterActivity::class.java)
         }
-        binding.rowCloud.bind(R.drawable.ic_brand_mark, R.string.cloud_title) { cloud.open() }
+        binding.rowCloud.bind(R.drawable.ic_brand_mark, R.string.cloud_title) { open(AccountActivity::class.java) }
         binding.rowChat.bind(R.drawable.ic_chat, R.string.chat_behavior_title) { open(ChatSettingsActivity::class.java) }
         binding.rowVoice.bind(R.drawable.ic_mic, R.string.voice_title) { open(VoiceSettingsActivity::class.java) }
         binding.rowAppearance.bind(R.drawable.ic_palette, R.string.appearance_title) { showAppearanceDialog() }
@@ -90,7 +71,7 @@ class MainActivity : AppCompatActivity() {
             }
 
         binding.connect.setOnClickListener {
-            when (AgentHolder.hostStatus.value) {
+            when (linkStatus()) {
                 is HostStatus.Connected -> AgentService.stop(this)
                 is HostStatus.Unreachable, HostStatus.Reconnecting -> connection.start(retry = true)
                 else -> if (ProfileStore.active(this) == null) open(HostsActivity::class.java) else connection.start()
@@ -99,27 +80,33 @@ class MainActivity : AppCompatActivity() {
         binding.stopTrying.setOnClickListener { AgentService.stop(this) }
 
         lifecycleScope.launch {
-            AgentHolder.hostStatus.collect { st ->
-                val (textRes, colorRes) = when (st) {
-                    is HostStatus.Connected ->
-                        R.string.status_connected to R.color.connected
-                    is HostStatus.Connecting ->
-                        R.string.status_connecting to R.color.connecting
-                    is HostStatus.Reconnecting ->
-                        R.string.status_reconnecting to R.color.connecting
-                    is HostStatus.Unreachable ->
-                        R.string.status_unreachable_fmt to R.color.unreachable
-                    is HostStatus.Idle ->
-                        R.string.status_disconnected to R.color.disconnected
-                }
-                binding.statusDot.backgroundTintList =
-                    android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, colorRes))
-                binding.statusText.text =
-                    if (st is HostStatus.Unreachable) getString(textRes, st.reason)
-                    else getString(textRes)
-                renderConnectButton(st)
-            }
+            AgentHolder.hostStatus.collect { renderStatus() }
         }
+    }
+
+    private fun linkStatus() = ProfileStore.active(this).link(AgentHolder.hostStatus.value)
+
+    private fun renderStatus() {
+        val st = linkStatus()
+        val (textRes, colorRes) = when (st) {
+            is HostStatus.Connected ->
+                R.string.status_connected to R.color.connected
+            is HostStatus.Connecting ->
+                R.string.status_connecting to R.color.connecting
+            is HostStatus.Reconnecting ->
+                R.string.status_reconnecting to R.color.connecting
+            is HostStatus.Unreachable ->
+                R.string.status_unreachable_fmt to R.color.unreachable
+            is HostStatus.Idle ->
+                R.string.status_disconnected to R.color.disconnected
+        }
+        binding.statusDot.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, colorRes))
+        binding.statusText.text =
+            if (ProfileStore.active(this)?.cloud == true) getString(R.string.cloud_ai_status)
+            else if (st is HostStatus.Unreachable) getString(textRes, st.reason)
+            else getString(textRes)
+        renderConnectButton(st)
     }
 
     override fun onStart() {
@@ -129,6 +116,13 @@ class MainActivity : AppCompatActivity() {
 
     /** The button does what the user wants next; giving up is the quiet link under it. */
     private fun renderConnectButton(status: HostStatus) {
+        // Vynkor AI has nothing to connect or disconnect
+        val cloud = ProfileStore.active(this)?.cloud == true
+        binding.connect.isVisible = !cloud
+        if (cloud) {
+            binding.stopTrying.isVisible = false
+            return
+        }
         val waiting = status is HostStatus.Unreachable || status is HostStatus.Reconnecting
         binding.connect.setText(
             when {
@@ -160,8 +154,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private val cloud by lazy { CloudAccount(this) { refresh() } }
-
     override fun onResume() {
         super.onResume()
         refresh()
@@ -171,9 +163,9 @@ class MainActivity : AppCompatActivity() {
         val active = ProfileStore.active(this)
         binding.activeName.text =
             active?.name?.ifBlank { getString(R.string.unnamed_profile) } ?: getString(R.string.no_profile)
-        renderConnectButton(AgentHolder.hostStatus.value)
-        binding.rowCloud.subtitle(cloud.subtitle())
-        binding.rowHosts.subtitle(getString(R.string.hosts_count_fmt, ProfileStore.list(this).size))
+        renderStatus()
+        binding.rowCloud.subtitle(CloudApi(this).email ?: getString(R.string.cloud_signin))
+        binding.rowHosts.subtitle(getString(R.string.hosts_count_fmt, ProfileStore.list(this).count { !it.cloud }))
         binding.rowNotifications.subtitle(notificationSubtitle())
         binding.rowCaps.subtitle(capsSubtitle())
         binding.rowAppearance.subtitle(themeSubtitle())
@@ -260,7 +252,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Where messages go; the model id says more than "typing, vibration" did. */
     private fun chatSubtitle(profile: HostProfile): String? =
-        if (profile.usesAgent) getString(R.string.chat_target_agent) else profile.aiModel.ifBlank { null }
+        if (profile.cloud) profile.name else if (profile.usesAgent) getString(R.string.chat_target_agent) else profile.aiModel.ifBlank { null }
 
     private fun voiceSubtitle(): String {
         val stt = VoiceStore.sttProvider(this)

@@ -362,6 +362,8 @@ class AgentService : Service() {
         private const val ACTION_RESTART = "dev.vynkor.agent.RESTART"
 
         fun start(context: Context, restart: Boolean = false) {
+            // nothing to connect to; a foreground start that ends at once is a crash
+            if (ProfileStore.active(context)?.cloud == true) return
             EventLog.push("service", if (restart) "manual reconnect requested" else "start requested")
             val intent = Intent(context, AgentService::class.java)
             if (restart) intent.action = ACTION_RESTART
@@ -394,6 +396,10 @@ class AgentService : Service() {
          */
         fun restartIfRunning(context: Context) {
             if (current == null) return
+            if (ProfileStore.active(context)?.cloud == true) {
+                stop(context)
+                return
+            }
             EventLog.push("service", "restart requested")
             startCatching(context, Intent(context, AgentService::class.java).setAction(ACTION_RESTART))
         }

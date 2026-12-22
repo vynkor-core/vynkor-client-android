@@ -72,6 +72,25 @@ object AppPrefs {
         prefs(context).edit().putBoolean(KEY_CONV_MODE, value).apply()
     }
 
+    private const val KEY_CALENDAR_HINT = "home_calendar_hint_hidden"
+    private const val KEY_ASKED_PERMISSIONS = "asked_permissions"
+
+    /** "Show my calendar on Home" was declined once. */
+    fun calendarHintHidden(context: Context): Boolean = prefs(context).getBoolean(KEY_CALENDAR_HINT, false)
+
+    fun hideCalendarHint(context: Context) {
+        prefs(context).edit().putBoolean(KEY_CALENDAR_HINT, true).apply()
+    }
+
+    /** Permissions already asked for when connecting. */
+    fun askedPermissions(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_ASKED_PERMISSIONS, null)?.toSet().orEmpty()
+
+    fun addAskedPermissions(context: Context, permissions: Collection<String>) {
+        prefs(context).edit()
+            .putStringSet(KEY_ASKED_PERMISSIONS, askedPermissions(context) + permissions).apply()
+    }
+
     /** Drawer projects section fold state. */
     fun projectsExpanded(context: Context): Boolean =
         prefs(context).getBoolean(KEY_PROJECTS_EXPANDED, true)

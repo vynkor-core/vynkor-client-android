@@ -99,7 +99,7 @@ internal class ChatDrawer(
      * leaving the chat. Switching stops the old agent and starts a new one
      * bound to the selected profile.
      */
-    private fun showHostSwitcher() {
+    fun showHostSwitcher() {
         val profiles = ProfileStore.list(activity)
         if (profiles.isEmpty()) {
             activity.startActivity(Intent(activity, HostsActivity::class.java))

@@ -48,4 +48,4 @@ fi
 echo "Installing $APK…"
 adb install -r "$APK"
 echo "Installed. Launching…"
-adb shell am start -n dev.vynkor.agent/.ChatActivity
+adb shell am start -n win.vynkor.app/dev.vynkor.agent.HomeActivity

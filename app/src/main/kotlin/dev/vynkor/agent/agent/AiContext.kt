@@ -27,7 +27,7 @@ object AiContext {
         val usable = sources.take(MAX_SOURCES)
         if (projectName.isNullOrBlank() && usable.isEmpty()) return null
         return buildString {
-            appendLine("You are assisting inside the vynkor agent. Context follows.")
+            appendLine("You are assisting inside Vynkor Orb, the Vynkor phone app. Context follows.")
             if (!projectName.isNullOrBlank()) {
                 appendLine("Project: $projectName")
             }

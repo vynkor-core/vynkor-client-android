@@ -18,6 +18,8 @@ import java.util.concurrent.TimeUnit
 internal class ProviderDictationSource(
     private val account: VoiceAccount,
     private val device: SttEngine,
+    /** Every recorded chunk, on the recorder thread. */
+    private val onChunk: (FloatArray) -> Unit = {},
     /** Called off the main thread; the flag tells whether the phone rescued the text. */
     private val onProviderError: (VoiceException, rescued: Boolean) -> Unit,
 ) : DictationSource {
@@ -27,7 +29,14 @@ internal class ProviderDictationSource(
     override fun open(onFailure: () -> Unit): DictationRecording? {
         val samples = SampleBuffer()
         val recorder = SttRecorder()
-        if (!recorder.start(onChunk = samples::add, onFailure = onFailure)) return null
+        if (!recorder.start(
+                onChunk = {
+                    samples.add(it)
+                    onChunk(it)
+                },
+                onFailure = onFailure,
+            )
+        ) return null
         return object : DictationRecording {
             override fun stopCapture() = recorder.stop()
 

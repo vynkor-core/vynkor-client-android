@@ -21,16 +21,32 @@ internal class ChatCompletion(
     private val hostModels: () -> List<AiModel>,
 ) {
 
-    fun ask(agent: Agent, active: HostProfile, target: Chat): Reply =
-        if (active.usesAgent) askAgent(agent, active, target) else askModel(agent, active, target)
+    /** [agent] is the connection to the computer; Vynkor AI needs none. */
+    fun ask(agent: Agent?, active: HostProfile, target: Chat): Reply = when {
+        active.cloud -> askCloud(active, target)
+        agent == null -> Reply.Error(context.getString(R.string.not_connected))
+        active.usesAgent -> askAgent(agent, active, target)
+        else -> askModel(agent, active, target)
+    }
+
+    private fun askCloud(active: HostProfile, target: Chat): Reply {
+        val reply = CloudChat.ask(
+            context, history(target), buildContextBlock(active.id, target),
+            onDelta = { ChatRequests.appendPartial(active.id, target.id, it) },
+            onCancelable = ChatRequests::setCancelHook,
+        )
+        return Reply.Text(reply.content, streamed = true)
+    }
+
+    // R-05: bounded history window. Only roles the API accepts — local
+    // "error" bubbles used to be sent and made the provider reject the
+    // whole request.
+    private fun history(target: Chat): List<Pair<String, String>> =
+        conversation(target).takeLast(HISTORY_WINDOW).map { it.role to it.content.ifBlank { ATTACHMENT_ONLY } }
 
     /** Model route: bare ai.chat_completion over the bounded history. */
     private fun askModel(agent: Agent, active: HostProfile, target: Chat): Reply {
-        // R-05: bounded history window. Only roles the API accepts — local
-        // "error" bubbles used to be sent and made the provider reject the
-        // whole request.
-        val history = conversation(target).takeLast(HISTORY_WINDOW)
-            .map { it.role to it.content.ifBlank { ATTACHMENT_ONLY } }
+        val history = history(target)
         val contextBlock = buildContextBlock(active.id, target)
         val messages = if (contextBlock != null) listOf("system" to contextBlock) + history else history
         // CD-03: streamed — text shows up as it is generated, and Stop ends

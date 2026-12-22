@@ -80,6 +80,8 @@ class VynkorScreenThemeTest {
         val inflater = LayoutInflater.from(context)
         val layouts = listOf(
             R.layout.activity_about,
+            R.layout.activity_account,
+            R.layout.sheet_pair_guide,
             R.layout.activity_cap_permissions,
             R.layout.activity_chat,
             R.layout.activity_chat_settings,

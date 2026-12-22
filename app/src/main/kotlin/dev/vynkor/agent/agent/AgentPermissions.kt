@@ -52,10 +52,16 @@ object AgentPermissions {
      * Starts the agent right away when nothing is missing; otherwise asks and
      * returns true — the caller then starts the service from its
      * onRequestPermissionsResult for [requestCode].
+     *
+     * A refusal is an answer: each permission is asked for here once, later
+     * only from the Capabilities screen. The local network is the exception,
+     * nothing connects without it.
      */
     fun requestIfNeeded(activity: Activity, requestCode: Int): Boolean {
-        val missing = missing(activity)
+        val asked = AppPrefs.askedPermissions(activity)
+        val missing = missing(activity).filter { it == ACCESS_LOCAL_NETWORK || it !in asked }
         if (missing.isEmpty()) return false
+        AppPrefs.addAskedPermissions(activity, missing)
         ActivityCompat.requestPermissions(activity, missing.toTypedArray(), requestCode)
         return true
     }

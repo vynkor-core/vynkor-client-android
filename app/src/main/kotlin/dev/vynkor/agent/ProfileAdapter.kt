@@ -41,6 +41,7 @@ class ProfileAdapter(
             binding.profileName.text =
                 profile.name.ifBlank { binding.root.context.getString(R.string.unnamed_profile) }
             binding.profileHost.text = address(profile)
+            binding.profileIcon.setImageResource(if (profile.cloud) R.drawable.ic_spark else R.drawable.ic_hosts)
             binding.profileActive.visibility = if (isActive) View.VISIBLE else View.GONE
             binding.profileMore.setOnClickListener { anchor ->
                 PopupMenu(anchor.context, anchor).apply {
@@ -52,11 +53,14 @@ class ProfileAdapter(
                     }
                 }.show()
             }
+            // it comes with the account and leaves with it
+            binding.profileMore.visibility = if (profile.cloud) View.GONE else View.VISIBLE
             itemView.setOnClickListener { onSelect(profile) }
         }
 
         /** How the phone reaches it; the full URL is on the edit screen. */
         private fun address(profile: HostProfile): String {
+            if (profile.cloud) return binding.root.context.getString(R.string.cloud_ai_status)
             if (profile.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
                 return if (profile.certPem.isNotBlank()) binding.root.context.getString(R.string.private_relay)
                 else "relay.vynkor.win"
