@@ -30,9 +30,10 @@ for abi in arm64-v8a armeabi-v7a x86_64 universal; do
     apk=app/build/outputs/apk/release/app-$abi-release.apk
     "$apksigner" verify --print-certs "$apk" 2>/dev/null | grep -q "$cert" || { echo "$apk: not signed with the release key" >&2; exit 1; }
     # the model is a separate download; a copy left in assets/ would double the APK
-    if unzip -l "$apk" | grep -q "\.onnx$"; then echo "$apk: contains the speech model" >&2; exit 1; fi
+    if [[ "$(unzip -l "$apk")" == *.onnx* ]]; then echo "$apk: contains the speech model" >&2; exit 1; fi
+    # (no grep -q here: with pipefail its early exit reads as a failure)
     # what phones compare is the code inside the APK, not the one in the build file
-    "${apksigner%/*}/aapt2" dump badging "$apk" | grep -q "^package: name='win.vynkor.app' versionCode='$code' versionName='$version'" || { echo "$apk: not $version ($code)" >&2; exit 1; }
+    [[ "$("${apksigner%/*}/aapt2" dump badging "$apk")" == "package: name='win.vynkor.app' versionCode='$code' versionName='$version'"* ]] || { echo "$apk: not $version ($code)" >&2; exit 1; }
     cp "$apk" "$all/vynkor-orb-$version-$abi.apk"
 done
 (cd "$all" && sha256sum ./*.apk | sed 's, \./, ,' > SHA256SUMS)
