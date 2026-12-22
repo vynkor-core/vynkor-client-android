@@ -752,7 +752,8 @@ class ChatActivity : AppCompatActivity() {
         skipTypewriter()
         input.setText("")
 
-        appendMessage(ChatMessage("user", text, attachments = attachments.take()))
+        // your own message is always shown, also when you had scrolled up to read
+        appendMessage(ChatMessage("user", text, attachments = attachments.take()), scrollToEnd = true)
         hapticTick()
         if (chat.title.isBlank()) {
             chat = ChatStore.autoTitle(chat)
