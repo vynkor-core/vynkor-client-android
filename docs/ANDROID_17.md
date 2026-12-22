@@ -21,5 +21,5 @@ and Robolectric runs the unit tests on API 37 (needs
 Testing the local-network block on an Android 16 device:
 
 ```bash
-adb shell am compat enable RESTRICT_LOCAL_NETWORK dev.vynkor.agent && adb reboot
+adb shell am compat enable RESTRICT_LOCAL_NETWORK win.vynkor.app && adb reboot
 ```
