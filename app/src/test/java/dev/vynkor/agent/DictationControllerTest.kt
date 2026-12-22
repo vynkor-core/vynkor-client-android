@@ -73,14 +73,30 @@ class DictationControllerTest {
         assertEquals(DictationController.Phase.IDLE, fixture.controller.phase)
     }
 
+    // the source has already said why; "no speech" on top would hide it
+    @Test
+    fun failedRecognitionKeepsDraftAndStaysQuiet() = runBlocking {
+        val fixture = Fixture(this, decodeFinal = { null })
+        fixture.controller.start()
+        yield()
+        fixture.controller.stop()
+        withTimeout(1000) {
+            while (fixture.controller.phase == DictationController.Phase.RECOGNIZING) yield()
+        }
+        assertEquals("Draft", fixture.editor)
+        assertEquals(DictationController.Phase.IDLE, fixture.controller.phase)
+        assertTrue(fixture.issues.isEmpty())
+    }
+
     private class Fixture(
         scope: CoroutineScope,
         prepareModel: suspend () -> Boolean = { true },
-        decodeFinal: () -> String = { "dictated text" },
+        decodeFinal: () -> String? = { "dictated text" },
     ) {
         var editor = "Draft"
         var opened = false
         var stopped = false
+        val issues = mutableListOf<DictationController.Issue>()
         val controller = DictationController(
             scope = scope,
             source = object : DictationSource {
@@ -102,7 +118,7 @@ class DictationControllerTest {
             readCursor = { editor.length },
             writeDraft = { editor = it.text },
             onPhase = {},
-            onIssue = {},
+            onIssue = { issues += it },
             decoder = Dispatchers.IO,
         )
     }

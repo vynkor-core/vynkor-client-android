@@ -1,6 +1,7 @@
 package dev.vynkor.agent
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -33,14 +34,18 @@ class HomeVoiceButton @JvmOverloads constructor(
     )
     private val core = MaterialColors.getColor(this, MaterialR.attr.colorSurface)
     private val key = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
-    private val keyIdle = MaterialColors.getColor(this, MaterialR.attr.colorOutline)
+    private val keyIdle = MaterialColors.getColor(this, MaterialR.attr.colorSecondaryContainer)
 
-    /** Without a connected host the key turns outline-grey, as on desktop. */
+    private val icon = MaterialColors.getColor(this, MaterialR.attr.colorOnPrimary)
+    private val iconIdle = MaterialColors.getColor(this, MaterialR.attr.colorOnSecondaryContainer)
+
+    /** Without a connected host the key steps back to a tonal one: still a button, no longer the call to act. */
     var connected: Boolean = true
         set(value) {
             if (field == value) return
             field = value
             keyPaint.color = if (value) key else keyIdle
+            imageTintList = ColorStateList.valueOf(if (value) icon else iconIdle)
             invalidate()
         }
     private val keyRect = RectF()

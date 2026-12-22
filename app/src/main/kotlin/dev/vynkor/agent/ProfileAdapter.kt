@@ -3,6 +3,7 @@ package dev.vynkor.agent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.PopupMenu
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -39,14 +40,28 @@ class ProfileAdapter(
         fun bind(profile: HostProfile, isActive: Boolean) {
             binding.profileName.text =
                 profile.name.ifBlank { binding.root.context.getString(R.string.unnamed_profile) }
-            binding.profileHost.text = if (profile.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
-                if (profile.certPem.isNotBlank()) binding.root.context.getString(R.string.private_relay)
-                else "relay.vynkor.win"
-            } else profile.hostUrl
+            binding.profileHost.text = address(profile)
             binding.profileActive.visibility = if (isActive) View.VISIBLE else View.GONE
-            binding.profileEdit.setOnClickListener { onEdit(profile) }
-            binding.profileDelete.setOnClickListener { onDelete(profile) }
+            binding.profileMore.setOnClickListener { anchor ->
+                PopupMenu(anchor.context, anchor).apply {
+                    menu.add(0, 1, 0, R.string.edit_profile)
+                    menu.add(0, 2, 1, R.string.delete_profile)
+                    setOnMenuItemClickListener {
+                        if (it.itemId == 1) onEdit(profile) else onDelete(profile)
+                        true
+                    }
+                }.show()
+            }
             itemView.setOnClickListener { onSelect(profile) }
+        }
+
+        /** How the phone reaches it; the full URL is on the edit screen. */
+        private fun address(profile: HostProfile): String {
+            if (profile.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
+                return if (profile.certPem.isNotBlank()) binding.root.context.getString(R.string.private_relay)
+                else "relay.vynkor.win"
+            }
+            return profile.hostUrl.substringAfter("://").substringBefore('/')
         }
     }
 

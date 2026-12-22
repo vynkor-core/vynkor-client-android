@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="24dp"
-            android:paddingTop="36dp"
+            android:paddingTop="20dp"
             android:paddingBottom="24dp">
 
             <LinearLayout
@@ -32,7 +32,6 @@
                     android:accessibilityHeading="true"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/home_greeting"
                     android:textAppearance="@style/TextAppearance.Vynkor.Greeting"
                     android:textColor="?attr/colorOnSurface" />
 
@@ -58,41 +57,34 @@
                     android:src="@drawable/ic_mic_large"
                     app:tint="?attr/colorOnPrimary" />
 
-                <HorizontalScrollView
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/home_suggestions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="28dp"
-                    android:clipToPadding="false"
-                    android:scrollbars="none">
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="0dp">
 
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/home_suggestions"
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/suggest_today"
+                        style="@style/VynkorSuggestionChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:chipSpacingHorizontal="8dp"
-                        app:singleLine="true">
+                        android:text="@string/home_suggest_today"
+                        app:chipIcon="@drawable/ic_calendar_today"
+                        app:chipIconTint="?attr/colorOnSurfaceVariant"
+                        app:chipIconVisible="true" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/suggest_today"
-                            style="@style/VynkorSuggestionChip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/home_suggest_today"
-                            app:chipIcon="@drawable/ic_calendar_today"
-                            app:chipIconTint="?attr/colorOnSurfaceVariant"
-                            app:chipIconVisible="true" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/suggest_mail"
-                            style="@style/VynkorSuggestionChip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/home_suggest_mail"
-                            app:chipIcon="@drawable/ic_mail_outline"
-                            app:chipIconTint="?attr/colorOnSurfaceVariant"
-                            app:chipIconVisible="true" />
-                    </com.google.android.material.chip.ChipGroup>
-                </HorizontalScrollView>
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/suggest_mail"
+                        style="@style/VynkorSuggestionChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/home_suggest_mail"
+                        app:chipIcon="@drawable/ic_mail_outline"
+                        app:chipIconTint="?attr/colorOnSurfaceVariant"
+                        app:chipIconVisible="true" />
+                </com.google.android.material.chip.ChipGroup>
             </LinearLayout>
 
             <LinearLayout

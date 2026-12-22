@@ -3,9 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="12dp"
     android:layout_marginTop="4dp"
-    android:layout_marginEnd="12dp"
     android:layout_marginBottom="4dp"
     android:clickable="true"
     android:focusable="true"
@@ -16,7 +14,20 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:minHeight="72dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp"
+        android:paddingVertical="8dp">
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_tonal_square"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_hosts"
+            android:tint="?attr/colorOnSecondaryContainer" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -67,21 +78,12 @@
         </LinearLayout>
 
         <ImageButton
-            android:id="@+id/profileEdit"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:id="@+id/profileMore"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/edit_profile"
-            android:src="@android:drawable/ic_menu_edit"
-            android:tint="?attr/colorOnSurfaceVariant" />
-
-        <ImageButton
-            android:id="@+id/profileDelete"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/delete_profile"
-            android:src="@android:drawable/ic_menu_delete"
+            android:contentDescription="@string/host_actions"
+            android:src="@drawable/ic_more_vert"
             android:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

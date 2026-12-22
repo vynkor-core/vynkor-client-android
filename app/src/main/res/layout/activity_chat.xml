@@ -31,10 +31,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="?attr/actionBarSize"
                     app:navigationContentDescription="@string/chats_title"
-                    app:navigationIcon="@drawable/ic_chat"
+                    app:menu="@menu/chat_toolbar"
+                    app:navigationIcon="@drawable/ic_menu"
                     app:navigationIconTint="?attr/colorOnSurface"
+                    app:subtitleTextAppearance="?attr/textAppearanceBodySmall"
                     app:subtitleTextColor="?attr/colorOnSurfaceVariant"
                     app:title="@string/new_chat"
+                    app:titleTextAppearance="?attr/textAppearanceTitleMedium"
                     app:titleTextColor="?attr/colorOnSurface" />
 
                 <!-- R-14 (№23): visible progress for the AI request / connection —
@@ -45,6 +48,46 @@
                     android:layout_height="wrap_content"
                     android:indeterminate="true"
                     android:visibility="gone" />
+
+                <!-- Why nothing can be sent right now, and the way out. -->
+                <LinearLayout
+                    android:id="@+id/offlineBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_banner"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="4dp"
+                    android:visibility="gone">
+
+                    <View
+                        android:id="@+id/offlineDot"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:background="@drawable/widget_dot"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/offlineText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:accessibilityLiveRegion="polite"
+                        android:paddingVertical="10dp"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/offlineRetry"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/retry" />
+                </LinearLayout>
 
                 <FrameLayout
                     android:layout_width="match_parent"
@@ -112,8 +155,8 @@
                         android:visibility="gone">
 
                         <ImageView
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="64dp"
+                            android:layout_height="64dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_brand_mark" />
 
@@ -123,7 +166,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:gravity="center"
-                            android:textAppearance="?attr/textAppearanceTitleLarge" />
+                            android:textAppearance="?attr/textAppearanceHeadlineMedium" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -147,8 +190,9 @@
                             android:id="@+id/welcomeChips"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:gravity="center" />
+                            android:layout_marginTop="20dp"
+                            app:chipSpacingHorizontal="8dp"
+                            app:chipSpacingVertical="0dp" />
                     </LinearLayout>
 
                     <!-- Jump back to the newest message when scrolled up. -->
@@ -335,96 +379,113 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="8dp">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:accessibilityHeading="true"
                     android:text="@string/chats_title"
                     android:textAppearance="@style/TextAppearance.Vynkor.ScreenTitle" />
 
+                <!-- Shown only when the app lock is on. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/lockNow"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/lock_now"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_lock"
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <!-- Which computer these chats belong to; tap to switch. -->
+            <LinearLayout
+                android:id="@+id/drawerHost"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="20dp">
+
+                <View
+                    android:id="@+id/drawerStatusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/widget_dot"
+                    android:importantForAccessibility="no" />
+
                 <TextView
                     android:id="@+id/drawerProfileName"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginStart="10dp"
                     android:ellipsize="end"
+                    android:maxWidth="180dp"
                     android:maxLines="1"
                     android:text="@string/no_profile"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+                <TextView
+                    android:id="@+id/drawerStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/status_disconnected"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <!-- Real shape, not a "●" glyph: glyph size/baseline varied by font. -->
-                    <View
-                        android:id="@+id/drawerStatusDot"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="4dp"
-                        android:background="@drawable/widget_dot" />
-
-                    <TextView
-                        android:id="@+id/drawerStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="@string/status_disconnected"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_arrow_down"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/newChat"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:minHeight="56dp"
                 android:text="@string/new_chat"
                 android:textColor="?attr/colorOnPrimaryContainer"
-                app:shapeAppearance="@style/ShapeAppearance.Vynkor.Squircle"
                 app:backgroundTint="?attr/colorPrimaryContainer"
+                app:cornerRadius="18dp"
                 app:icon="@drawable/ic_add"
+                app:iconGravity="textStart"
                 app:iconTint="?attr/colorOnPrimaryContainer" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/approvalHistory"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:text="@string/approval_history"
-                app:icon="@drawable/ic_bell" />
-
-            <!-- Search across chat titles AND message contents; filters the
-                 list below. Filled pill so it reads as the drawer's main tool. -->
+            <!-- Search across chat titles AND message contents; filters the list below. -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/drawerSearchLayout"
                 style="@style/Widget.Material3.TextInputLayout.FilledBox.Dense"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="16dp"
-                android:hint="@string/search_chats_hint"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
                 app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
                 app:boxStrokeWidth="0dp"
                 app:boxStrokeWidthFocused="0dp"
                 app:endIconContentDescription="@string/clear_search"
                 app:endIconMode="clear_text"
                 app:endIconTint="?attr/colorOnSurfaceVariant"
+                app:hintEnabled="false"
                 app:shapeAppearanceOverlay="@style/ShapeAppearance.Vynkor.Pill"
-                app:startIconContentDescription="@string/search_chats_hint"
                 app:startIconDrawable="@drawable/ic_search"
                 app:startIconTint="?attr/colorOnSurfaceVariant">
 
@@ -432,71 +493,96 @@
                     android:id="@+id/drawerSearch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:hint="@string/search_chats_hint"
                     android:imeOptions="actionSearch"
                     android:inputType="text"
                     android:maxLines="1"
+                    android:minHeight="48dp"
+                    android:paddingVertical="12dp"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Projects: collapsible list (one row when folded). Tap a project
-                 to open its chat list in a dedicated screen; long-press for
-                 files/rename/delete. -->
             <LinearLayout
-                android:id="@+id/projectsHeader"
+                android:id="@+id/approvalHistory"
+                style="@style/VynkorDrawerRow"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="4dp"
-                android:layout_marginEnd="12dp"
-                android:background="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:minHeight="44dp"
-                android:orientation="horizontal"
-                android:paddingStart="12dp">
+                android:layout_height="wrap_content">
 
                 <ImageView
-                    android:id="@+id/projectsArrow"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_arrow_down"
+                    android:src="@drawable/ic_flash"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:text="@string/approval_history"
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+            </LinearLayout>
+
+            <!-- Tap a project to open its chats; long-press for files/rename/delete. -->
+            <LinearLayout
+                android:id="@+id/projectsHeader"
+                style="@style/VynkorDrawerRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_folder"
                     app:tint="?attr/colorOnSurfaceVariant" />
 
                 <TextView
                     android:id="@+id/projectsTitle"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
+                    android:layout_marginStart="16dp"
                     android:text="@string/projects_title"
-                    android:textAppearance="?attr/textAppearanceTitleSmall"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                 <TextView
                     android:id="@+id/projectsCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="8dp"
                     android:textAppearance="?attr/textAppearanceLabelMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <ImageView
+                    android:id="@+id/projectsArrow"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="4dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_arrow_down"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/addProject"
                     style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/new_project"
                     app:icon="@drawable/ic_add"
-                    app:iconTint="?attr/colorPrimary" />
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/projectRows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:divider="?android:attr/listDivider"
-                android:orientation="vertical"
-                android:showDividers="middle" />
+                android:orientation="vertical" />
 
             <TextView
                 android:id="@+id/searchEmpty"
@@ -517,22 +603,6 @@
                 android:clipToPadding="false"
                 android:paddingBottom="8dp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="16dp"
-                android:gravity="end">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/lockNow"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:contentDescription="@string/lock_now"
-                    app:icon="@drawable/ic_lock"
-                    app:iconTint="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
         </LinearLayout>
     </androidx.drawerlayout.widget.DrawerLayout>
 

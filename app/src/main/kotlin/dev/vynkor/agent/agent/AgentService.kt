@@ -193,6 +193,7 @@ class AgentService : Service() {
             }
 
             override fun onStatus(status: ConnectionStatus) {
+                val before = AgentHolder.hostStatus.value
                 when (status) {
                     is ConnectionStatus.Connecting ->
                         AgentHolder.hostStatus.value = HostStatus.Connecting
@@ -207,6 +208,10 @@ class AgentService : Service() {
                             updateNotification()
                         }
                 }
+                // retries repeat the same status: repaint only on a change
+                if (AgentHolder.hostStatus.value != before) {
+                    dev.vynkor.agent.WidgetSync.pushAll(this@AgentService)
+                }
             }
         })
         agent = a
@@ -219,6 +224,8 @@ class AgentService : Service() {
             a.pushBatteryStatus(level, charging)
         }.also { it.start() }
         updateNotification()
+        // the power button must offer to stop before the first connection too
+        dev.vynkor.agent.WidgetSync.pushAll(this)
         // R-01: the host-streamed mic is NOT tied to the service lifecycle.
         // Audio leaves the phone only inside an explicit MicSessionController
         // session (chat UI long-press on the mic button).

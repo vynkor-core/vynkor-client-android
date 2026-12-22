@@ -177,11 +177,15 @@ class ChatAdapter(
             val lp = binding.bubble.layoutParams as FrameLayout.LayoutParams
             renderAttachments(message)
             binding.retryAction.visibility = View.GONE // recycled rows
-            // The footer spans the text's width; a one-word reply ("51")
-            // squeezed copy/more/speak into a sliver. Assistant bubbles get
-            // room for all three buttons; others size to their text.
-            binding.messageText.minWidth = if (message.role == "user" || message.role == "error") 0
-            else (FOOTER_MIN_WIDTH_DP * itemView.resources.displayMetrics.density).toInt()
+            // Answers read like a page: full width, no bubble. Bubbles are for people and errors.
+            val isAnswer = message.role != "user" && message.role != "error"
+            lp.width = if (isAnswer) FrameLayout.LayoutParams.MATCH_PARENT else WRAP_CONTENT
+            binding.messageText.maxWidth = itemView.resources.getDimensionPixelSize(
+                if (isAnswer) R.dimen.chat_answer_max_width else R.dimen.chat_message_max_width,
+            )
+            val density = itemView.resources.displayMetrics.density
+            val side = ((if (isAnswer) 4 else 16) * density).toInt()
+            val edge = ((if (isAnswer) 4 else 11) * density).toInt()
             when (message.role) {
                 "user" -> {
                     lp.gravity = Gravity.END
@@ -212,7 +216,7 @@ class ChatAdapter(
                 }
                 else -> {
                     lp.gravity = Gravity.START
-                    binding.bubble.setBackgroundResource(R.drawable.bubble_assistant)
+                    binding.bubble.background = null
                     renderAssistantText(message)
                     binding.messageText.setTextColor(color(R.color.on_surface))
                     binding.footerRow.visibility =
@@ -244,6 +248,8 @@ class ChatAdapter(
                     itemView.setOnLongClickListener(null)
                 }
             }
+            // after the background: a drawable may bring its own padding
+            binding.bubble.setPadding(side, edge, side, edge)
             binding.bubble.layoutParams = lp
         }
 
@@ -376,7 +382,6 @@ class ChatAdapter(
 
     companion object {
         private const val TYPING_PAYLOAD = "typing"
-        private const val FOOTER_MIN_WIDTH_DP = 3 * 48
 
         /** Decoded attachment thumbnails, bounded by bytes (~16 MB). */
         private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {

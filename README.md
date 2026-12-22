@@ -1,13 +1,27 @@
-# vynkor-client-android
+# Vynkor for Android
 
-Android device-agent for the vynkor (formerly Vynkor) plugin kernel: turns a
-phone into a remote device whose capabilities register on a host kernel as
-`{device_id}.{cap}` (D-14). Geo, battery, notifications, clipboard, contacts,
-mic and speaker are callable from the host over WebSocket.
+The phone side of [Vynkor](https://vynkor.win), an assistant that runs on your
+own computer. The app lets you talk to it from anywhere and lends it the
+phone's abilities: location, notifications, microphone, camera, calendar and
+more, each one only after you allow it.
 
-Design + decisions: kernel repo, `docs/ANDROID_DEVICE_AGENT.md` and
-`docs/ANDROID_DEVICE_AGENT_RUST_CORE.md`. Build/experience notes:
-`docs/D14_IMPLEMENTATION_NOTES.md`.
+[Website](https://vynkor.win) ·
+[What's new](https://vynkor.win/changelog) ·
+[FAQ](https://vynkor.win/faq) ·
+[Privacy](https://vynkor.win/privacy) ·
+[Report a problem](https://github.com/vynkor-core/vynkor-client-android/issues)
+
+**Status:** not published yet. There is no public APK; build it from source as
+described below. Android 8.0 (API 26) or newer.
+
+## How it fits together
+
+The phone is a remote device of the Vynkor kernel on the computer: its
+capabilities register there as `{device_id}.{cap}` and are called over an
+encrypted WebSocket, directly in the local network or through
+`relay.vynkor.win`. Design notes live in the kernel repo:
+`docs/ANDROID_DEVICE_AGENT.md` and `docs/ANDROID_DEVICE_AGENT_RUST_CORE.md`;
+build notes are in [docs/D14_IMPLEMENTATION_NOTES.md](docs/D14_IMPLEMENTATION_NOTES.md).
 
 ## Layout
 
@@ -20,7 +34,7 @@ app/    the Kotlin/Gradle Android app: foreground service, capability providers
 ```
 
 Rust = protocol, Kotlin = device I/O, UniFFI is the boundary. The core reuses
-`vynkor-wire` 0.0.4 (proto v1.7) verbatim — no reimplemented crypto.
+`vynkor-wire` 0.0.8 (wire protocol 1.10) verbatim — no reimplemented crypto.
 
 ## Build
 
@@ -34,8 +48,20 @@ cd rust && cargo test && cargo clippy --all-targets -- -D warnings
 # Android APK (builds the .so via cargo-ndk + generates UniFFI bindings)
 export ANDROID_HOME=$HOME/.android-sdk   # unset ANDROID_SDK_ROOT if it differs
 ./gradlew :app:assembleDebug
-# → app/build/outputs/apk/debug/app-debug.apk
+# → app/build/outputs/apk/debug/
+
+# Kotlin unit tests
+./gradlew :app:testDebugUnitTest
+
+# Release APK: minified, one per ABI plus a universal one
+export VYNKOR_RELEASE_STORE=/path/to/release.keystore VYNKOR_RELEASE_STORE_PASS=…
+export VYNKOR_RELEASE_KEY_ALIAS=… VYNKOR_RELEASE_KEY_PASS=…
+./gradlew :app:assembleRelease
+# → app/build/outputs/apk/release/
 ```
+
+Run the release build on a phone before shipping it: R8 has broken what debug
+builds never showed (the JNA bridge needs the rules in `app/proguard-rules.pro`).
 
 ## Run against a host
 
@@ -50,7 +76,7 @@ export ANDROID_HOME=$HOME/.android-sdk   # unset ANDROID_SDK_ROOT if it differs
      --permissions "PERMISSION_IPC_SEND,PERMISSION_EVENT_PUBLISH,PERMISSION_AUDIO_STREAM" \
      --ipc-targets kernel --ttl-seconds 2592000
    ```
-   Scan the QR in the app (Settings → Hosts → Scan) or open the link on the
+   Scan the QR in the app (Settings → Computers → Scan QR) or open the link on the
    phone — over USB: `adb shell am start -a android.intent.action.VIEW -d '<link>'`.
    Re-pairing the same host+device updates the existing profile in place.
 3. Android 17: allow **Nearby devices** (local network) when asked — without
@@ -71,6 +97,25 @@ switch:
   project files go in as `context`.
 * **Model** — a bare `ai.chat_completion` with the chosen model (no tools).
   Models listed by the host are sent by id; the host resolves the key.
+
+## Voice
+
+Dictation and reading aloud work on the phone by default: an offline
+Russian speech model and Android's own voice. **Settings → Voice** can hand
+either job to a provider with your own key:
+
+| provider | recognition | reading aloud |
+|---|---|---|
+| DeepSeek | yes | yes, no Russian (the phone reads it instead) |
+| OpenAI | `gpt-transcribe` | no: its speech models shut down on 2027-01-06 |
+| Groq | `whisper-large-v3-turbo` | English only (the phone reads Russian) |
+| ElevenLabs | `scribe_v3` | `eleven_multilingual_v2`, needs a voice ID |
+| Own server | any OpenAI-compatible `/audio/transcriptions` | `/audio/speech` |
+
+Requests go straight from the phone to the provider. The key is encrypted with
+an Android Keystore key and is left out of backups and diagnostics. If
+recognition at the provider fails, the on-device model reads the same
+recording, so nothing said is lost.
 
 ## Capabilities
 
@@ -109,11 +154,11 @@ requested at service start — they are opt-in per capability from
 
 ## Chats & projects
 
-Chats can be grouped into **projects** (folders) from the drawer:
-create via `+` next to Projects, filter with the chips (`All chats` /
-project), new chats inherit the selected project, long-press a chat →
-*Move to project*, long-press a chip → rename / **Project files…** / delete
-(deleting keeps the chats and moves them to “No project”).
+Chats can be grouped into **projects** from the chat history: create one with
+`+` next to Projects, tap a project to open its chats, long-press it for
+**Project files…** / rename / delete (deleting keeps the chats and moves them
+out of the project). Long-press a chat, or use ⋮ in an open one, to pin,
+rename, duplicate, move, export or delete it.
 
 **Project files** are per-project context folders: files added there are
 copied into app-private storage and their text contents (bounded) are injected
@@ -126,15 +171,13 @@ stay on the device.
 
 ## Quick access
 
-* **Home-screen widget** (3×1): live agent status (accent-colored dot +
-  host name) and a Start/Stop button; tap anywhere else opens the chat.
-  Follows the in-app accent theme and system dark mode.
+* **Home-screen widgets** in the app's accent colour, light and dark: Status
+  (computer, connection, power button), Voice (the Home orb, down to 1×1),
+  Ask (type, photo or voice) and Panel (status plus chat, voice, camera).
+  Actions wait for the app lock.
 * Quick Settings tile “vynkor agent” — one-tap start/stop of the agent.
 * Long-press launcher icon → *New chat* shortcut.
 * Share-to-app: text shared from other apps lands in the composer.
-
-Licensed under either of [LICENSE-APACHE](LICENSE-APACHE) or
-[LICENSE-MIT](LICENSE-MIT), at your option.
 
 ## App lock
 
@@ -147,10 +190,11 @@ While locked, content is hidden from screenshots/recents (`FLAG_SECURE`).
 
 ## Diagnostics
 
-Settings → **Diagnostics** shows a live report — app/device facts, active
+The **Service** screen (long-press the version in Settings → About) shows a
+live report — app/device facts, active
 host (URL, device id; secrets appear only as "set (N chars)", never their
 values), agent connection state, permission grants and the last in-app
-events — with one tap **Share…** to attach it to a bug report. The event
+events — with **Share the report** to attach it to a bug report. The event
 ring buffer is process-local: nothing persists or leaves the phone unless
 you share it.
 
@@ -162,13 +206,17 @@ core) — self-signed hosts work without disabling verification.
 
 The foreground notification mirrors the connection state
 (Connecting… / Connected to `<host>` / Reconnecting…). Its detail level is
-configurable in Settings → **Service notification**: *Detailed* (status line
+configurable on the same **Service** screen: *Detailed* (status line
 + New chat/Disconnect actions), *Minimal* (title only), or *Hidden*
 (silent IMPORTANCE_MIN channel — collapsed to the bottom section, the least
-intrusive a foreground-service notice can legally be). Settings and the
-drawer show fine-grained status incl. the failure reason
-(`Host unreachable — <reason>`, red) while dialing; the Connect button turns
-into an honest **Stop** during retries. Battery level and charging
+intrusive a foreground-service notice can legally be). Settings, Home and
+an open chat say why the computer does not answer and offer **Retry**;
+Settings can also stop trying. Battery level and charging
 transitions are pushed to the host as `battery_status` events (debounced:
 snapshot on connect, Δlevel ≥ 5 %, charging flip) — no polling needed.
 
+## License
+
+Licensed under either of [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at
+your option. The bundled fonts, Onest and Unbounded, are under the
+[SIL Open Font License](licenses).

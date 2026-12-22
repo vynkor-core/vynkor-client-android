@@ -25,10 +25,10 @@ class TtsEngine(context: Context) : TextToSpeech.OnInitListener {
     init {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) = fireDone()
-            override fun onError(utteranceId: String?) = fireDone()
+            override fun onDone(utteranceId: String?) = finished(utteranceId)
+            override fun onError(utteranceId: String?) = finished(utteranceId)
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?, errorCode: Int) = fireDone()
+            override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
         })
     }
 
@@ -38,6 +38,10 @@ class TtsEngine(context: Context) : TextToSpeech.OnInitListener {
 
     @Volatile
     private var failed = false
+
+    /** Playback is over when this one is; earlier pieces only hand over. */
+    @Volatile
+    private var lastUtterance: String? = null
 
     fun isReady(): Boolean = ready
 
@@ -54,7 +58,13 @@ class TtsEngine(context: Context) : TextToSpeech.OnInitListener {
             pending = text
             return
         }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+        // the engine refuses anything over its limit outright, so queue pieces
+        val parts = VoiceSplit.text(text, TextToSpeech.getMaxSpeechInputLength() - 1)
+        val ids = parts.map { UUID.randomUUID().toString() }
+        lastUtterance = ids.lastOrNull()
+        parts.forEachIndexed { i, part ->
+            tts.speak(part, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, ids[i])
+        }
     }
 
     fun isSpeaking(): Boolean = pending != null || tts.isSpeaking
@@ -83,6 +93,10 @@ class TtsEngine(context: Context) : TextToSpeech.OnInitListener {
             pending = null
             speak(it)
         }
+    }
+
+    private fun finished(utteranceId: String?) {
+        if (utteranceId == lastUtterance) fireDone()
     }
 
     private fun fireDone() {

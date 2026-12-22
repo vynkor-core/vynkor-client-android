@@ -11,7 +11,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="start"
-        android:background="@drawable/bubble_assistant"
         android:padding="12dp">
 
         <TextView
@@ -23,6 +22,7 @@
             android:textColor="@color/on_surface"
             app:layout_constrainedWidth="true"
             app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_bias="0"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -34,6 +34,7 @@
             android:orientation="vertical"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_bias="0"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -52,59 +53,51 @@
             app:layout_constraintStart_toStartOf="@id/messageText"
             app:layout_constraintTop_toBottomOf="@id/messageText" />
 
-        <!-- Assistant-only action footer: copy + more on the left, the speaker
-             pinned to the right edge of the bubble. Hidden for user/error. -->
+        <!-- Assistant-only actions under the text; shifted so the first icon lines up with it. -->
         <LinearLayout
             android:id="@+id/footerRow"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:minWidth="96dp"
             android:orientation="horizontal"
+            android:translationX="-12dp"
             android:visibility="gone"
-            app:layout_constraintEnd_toEndOf="@id/messageText"
-            app:layout_constraintStart_toStartOf="@id/messageText"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/messageText">
 
             <ImageButton
                 android:id="@+id/copyAction"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/copy_message"
-                android:padding="13dp"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_copy"
                 android:tint="@color/on_surface_variant"
                 android:visibility="gone" />
 
             <ImageButton
-                android:id="@+id/moreAction"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:id="@+id/speakAction"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/message_fork"
-                android:padding="13dp"
+                android:contentDescription="@string/speak_message"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_more_vert"
+                android:src="@drawable/ic_volume"
                 android:tint="@color/on_surface_variant"
                 android:visibility="gone" />
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
             <ImageButton
-                android:id="@+id/speakAction"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:id="@+id/moreAction"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/speak_message"
-                android:padding="13dp"
+                android:contentDescription="@string/message_actions"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_volume"
+                android:src="@drawable/ic_more_vert"
                 android:tint="@color/on_surface_variant"
                 android:visibility="gone" />
         </LinearLayout>

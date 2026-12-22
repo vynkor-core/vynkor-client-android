@@ -13,6 +13,7 @@ import dev.vynkor.agent.agent.EventLog
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
 import dev.vynkor.agent.agent.ProjectStore
+import dev.vynkor.agent.agent.VoiceStore
 
 /**
  * Builds the user-shareable diagnostics report (Settings -> Diagnostics):
@@ -66,6 +67,12 @@ object Diagnostics {
             ?.isNotificationPolicyAccessGranted
         appendLn("dnd access: $dnd")
         appendLn("system settings: ${Settings.System.canWrite(context)}")
+        appendLn()
+
+        // names only: the keys stay in VoiceStore
+        appendLn("[voice]")
+        appendLn("dictation: ${VoiceStore.sttProvider(context)?.id ?: "phone"}")
+        appendLn("read aloud: ${VoiceStore.ttsProvider(context)?.id ?: "phone"}")
         appendLn()
 
         appendLn("[data]")

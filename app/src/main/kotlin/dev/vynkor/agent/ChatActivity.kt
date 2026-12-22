@@ -6,49 +6,34 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
-import android.view.ContextThemeWrapper
+import android.text.InputType
 import android.view.HapticFeedbackConstants
-import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.PopupMenu
-import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import dev.vynkor.agent.agent.AiContext
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityChatBinding
-import dev.vynkor.agent.databinding.ItemProjectRowBinding
 import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AiAgent
 import dev.vynkor.agent.agent.AiClient
-import dev.vynkor.agent.agent.AiException
 import dev.vynkor.agent.agent.AiModel
-import dev.vynkor.agent.agent.Attachment
 import dev.vynkor.agent.agent.AttachmentStore
 import dev.vynkor.agent.agent.Chat
 import dev.vynkor.agent.agent.ChatMessage
@@ -57,35 +42,18 @@ import dev.vynkor.agent.agent.ChatRequests.Reply
 import dev.vynkor.agent.agent.ChatStore
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.ProfileStore
-import dev.vynkor.agent.agent.Project
-import dev.vynkor.agent.agent.ProjectFilesStore
-import dev.vynkor.agent.agent.ProjectStore
 import dev.vynkor.agent.agent.SttEngine
-import dev.vynkor.agent.agent.TtsEngine
+import dev.vynkor.agent.agent.VoiceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Calendar
-
-/**
- * ACTION_IMAGE_CAPTURE with the output-URI grants spelled out. Android 17
- * stops granting them implicitly (enforced for apps targeting 18); without
- * the flags the camera app cannot write the photo into our FileProvider.
- */
-private class TakePictureWithGrants : ActivityResultContracts.TakePicture() {
-    override fun createIntent(context: Context, input: Uri): Intent =
-        super.createIntent(context, input).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-        )
-}
 
 class ChatActivity : AppCompatActivity() {
 
     private lateinit var adapter: ChatAdapter
-    private lateinit var drawerAdapter: ChatListAdapter
     private lateinit var historyPanel: ChatHistoryPanel
     private lateinit var binding: ActivityChatBinding
     private var profile: HostProfile? = null
@@ -100,46 +68,62 @@ class ChatActivity : AppCompatActivity() {
     private val replyListener = ChatRequests.Listener { profileId, chatId, reply ->
         onReply(profileId, chatId, reply)
     }
-    private var tts: TtsEngine? = null
 
     private var hostModels: List<AiModel> = emptyList()
     private var hostAgents: List<AiAgent> = emptyList()
 
     private lateinit var dictation: DictationController
 
-    private val pendingAttachments = mutableListOf<Attachment>()
+    private val attachments = ChatAttachments(
+        activity = this,
+        binding = { binding },
+        chatId = { chat.id },
+        onChanged = { updateComposerButtons() },
+    )
 
-    private val mediaPicker =
-        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            uri?.let { addPendingAttachment(it, null, null) }
+    private val completion = ChatCompletion(this) { hostModels }
+
+    private val approvals = AgentApprovals(
+        activity = this,
+        completion = completion,
+        profileId = { profile?.id },
+        run = ::runRequest,
+    )
+
+    private lateinit var speech: ChatSpeech
+    private lateinit var drawer: ChatDrawer
+
+    private val library = ChatLibraryActions(this, object : ChatLibraryActions.Host {
+        override val profile: HostProfile? get() = this@ChatActivity.profile
+
+        override fun refreshChatList() = drawer.refresh()
+
+        override fun onProjectCreated() {
+            drawer.expandProjects()
+            drawer.refresh()
         }
 
-    private val filePicker =
-        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            uris?.forEach { uri -> addPendingAttachment(uri, null, null) }
+        override fun onChatMoved(chatId: String, projectId: String) {
+            if (chatId == chat.id) chat = chat.copy(projectId = projectId)
         }
 
-    private var pendingCameraFile: java.io.File? = null
+        override fun onChatPinned(chatId: String, pinned: Boolean) {
+            // the open copy is what the next message saves
+            if (chatId == chat.id) chat = chat.copy(pinned = pinned)
+        }
+
+        override fun onChatRenamed(chatId: String, title: String) {
+            if (chatId != chat.id) return
+            chat = chat.copy(title = title)
+            refreshTitle()
+        }
+
+        override fun onChatDeleted(chatId: String) {
+            if (chatId == chat.id) loadChat(null)
+        }
+    })
 
     private var pendingAutoAction: String? = null
-
-    private val cameraPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) launchCameraCapture() else snack(R.string.camera_denied)
-        }
-
-    private val cameraLauncher =
-        registerForActivityResult(TakePictureWithGrants()) { ok ->
-            val file = pendingCameraFile
-            pendingCameraFile = null
-            if (ok && file != null && file.length() > 0) {
-                addPendingAttachment(
-                    Uri.fromFile(file),
-                    displayName = "photo_${System.currentTimeMillis() / 1000}.jpg",
-                    mimeHint = "image/jpeg",
-                ) { runCatching { file.delete() } }
-            }
-        }
 
     /** Set when the host-stream flow asked for RECORD_AUDIO and is waiting. */
     @Volatile
@@ -181,7 +165,7 @@ class ChatActivity : AppCompatActivity() {
         setContentView(binding.root)
         dictation = DictationController(
             scope = lifecycleScope,
-            source = LocalDictationSource(SttEngine.get(this)),
+            source = dictationSource(),
             readDraft = { binding.input.text?.toString().orEmpty() },
             readCursor = { binding.input.selectionStart },
             writeDraft = {
@@ -227,6 +211,14 @@ class ChatActivity : AppCompatActivity() {
             toolbar.setNavigationOnClickListener { toggleHistory() }
         }
         toolbar.setOnClickListener { showModelPicker() }
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.chat_new -> loadChat(null)
+                R.id.chat_more -> library.showChatMenu(chat)
+            }
+            true
+        }
+        binding.offlineRetry.setOnClickListener { connection.start(retry = AgentHolder.agent != null) }
 
         val list = binding.messages
         val input = binding.input
@@ -235,9 +227,9 @@ class ChatActivity : AppCompatActivity() {
             onUserLongPress = { message, anchor -> showUserMessageMenu(message, anchor) },
             onCopy = { copyMessage(it) },
             onMore = { message, anchor -> showAssistantMoreMenu(message, anchor) },
-            onSpeak = { toggleSpeak(it) },
+            onSpeak = { speech.toggle(it) },
             onTypingTap = { skipTypewriter() },
-            onAttachmentTap = { chatId, attachment -> openAttachment(chatId, attachment) },
+            onAttachmentTap = { chatId, attachment -> attachments.open(chatId, attachment) },
             onRetry = { retryAfterError(it) },
         )
         adapter.liveId = liveMessageId
@@ -250,6 +242,7 @@ class ChatActivity : AppCompatActivity() {
             changeDuration = 0
         }
         adapter.submit(chat.messages)
+        speech = ChatSpeech(this, binding.ttsPill, adapter, onFinished = { listenAgain() })
 
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -276,7 +269,7 @@ class ChatActivity : AppCompatActivity() {
                 dictation.inProgress -> toggleDictation()
                 busy -> abortGeneration()
                 AgentHolder.micStreaming.value -> toggleHostStream()
-                input.text?.isNotBlank() == true || pendingAttachments.isNotEmpty() -> sendMessage(input)
+                input.text?.isNotBlank() == true || !attachments.isEmpty -> sendMessage(input)
                 else -> toggleDictation()
             }
         }
@@ -292,20 +285,17 @@ class ChatActivity : AppCompatActivity() {
             updateComposerButtons()
         }
 
-        binding.attachButton.setOnClickListener { showAttachMenu() }
+        binding.attachButton.setOnClickListener { attachments.showMenu() }
 
         binding.setUpHost.setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java))
         }
 
-        binding.approvalHistory.setOnClickListener { showApprovalHistory() }
+        binding.approvalHistory.setOnClickListener { approvals.showHistory() }
         binding.newChat.setOnClickListener {
             loadChat(null)
             historyPanel.close()
         }
-        projectsExpanded = AppPrefs.projectsExpanded(this)
-        binding.addProject.setOnClickListener { showNewProjectDialog() }
-        binding.projectsHeader.setOnClickListener { toggleProjects() }
         binding.lockNow.setOnClickListener {
             // Manual lock: drop the session flag and show the lock screen.
             AppLock.unlocked = false
@@ -313,40 +303,18 @@ class ChatActivity : AppCompatActivity() {
             startActivity(Intent(this, LockActivity::class.java))
         }
 
-        val drawerChats = binding.drawerChats
-        drawerAdapter = ChatListAdapter(
+        drawer = ChatDrawer(
+            activity = this,
+            binding = binding,
+            library = library,
+            profile = { profile },
+            openChatId = { chat.id },
             onOpen = { chat, matchId -> openChatFromDrawer(chat, matchId) },
-            onLongPress = { showChatMenu(it) },
+            onSwitchHost = { switchHost(it) },
         )
-        drawerChats.layoutManager = LinearLayoutManager(this)
-        drawerChats.adapter = drawerAdapter
-        ChatSwipe.attach(
-            drawerChats,
-            chatAt = { pos ->
-                (drawerAdapter.currentList.getOrNull(pos) as? DrawerItem.ChatEntry)?.row?.chat
-            },
-            onPin = { target ->
-                profile?.let {
-                    ChatStore.setPinned(this, it.id, target.id, !target.pinned)
-                }
-                refreshChatList()
-            },
-            onDeleteAsk = { confirmDelete(it) },
-        )
-
-        // Drawer search: title + message contents, composed with the
-        // selected project chip inside refreshChatList().
-        binding.drawerSearch.doAfterTextChanged { text ->
-            searchQuery = text?.toString().orEmpty()
-            refreshChatList()
-        }
-        binding.drawerSearch.setOnEditorActionListener { v, _, _ ->
-            v.clearFocus()
-            false
-        }
 
         updateHostState()
-        refreshChatList()
+        drawer.refresh()
         updateWelcome()
         if (intent?.getBooleanExtra(EXTRA_NEW_CHAT, false) == true &&
             savedInstanceState == null
@@ -374,9 +342,8 @@ class ChatActivity : AppCompatActivity() {
             R.string.welcome_suggest_3,
         ).forEach { res ->
             welcomeChips.addView(
-                Chip(ContextThemeWrapper(this, com.google.android.material.R.style.Widget_Material3_Chip_Suggestion)).apply {
+                (layoutInflater.inflate(R.layout.item_suggestion_chip, welcomeChips, false) as Chip).apply {
                     text = getString(res)
-                    isCheckable = false
                     setOnClickListener {
                         input.setText(text)
                         input.setSelection(input.text?.length ?: 0)
@@ -396,16 +363,16 @@ class ChatActivity : AppCompatActivity() {
                 }
                 binding.drawerStatusDot.backgroundTintList =
                     android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@ChatActivity, colorRes))
-                binding.drawerStatus.text =
-                    if (st is HostStatus.Unreachable) getString(R.string.status_unreachable_fmt, st.reason.take(48))
-                    else getString(
-                        when (st) {
-                            is HostStatus.Connected -> R.string.status_connected
-                            is HostStatus.Connecting -> R.string.status_connecting
-                            is HostStatus.Reconnecting -> R.string.status_reconnecting
-                            else -> R.string.status_disconnected
-                        }
-                    )
+                binding.drawerStatus.setText(
+                    when (st) {
+                        is HostStatus.Connected -> R.string.status_connected
+                        is HostStatus.Connecting -> R.string.status_connecting
+                        is HostStatus.Reconnecting -> R.string.status_reconnecting
+                        is HostStatus.Unreachable -> R.string.status_offline
+                        is HostStatus.Idle -> R.string.status_disconnected
+                    },
+                )
+                renderOffline(st)
                 updateToolbarProgress()
                 if (st is HostStatus.Connected) refreshHostAi()
             }
@@ -415,7 +382,7 @@ class ChatActivity : AppCompatActivity() {
             AgentHolder.micStreaming.collect { renderVoiceStatus() }
         }
 
-        binding.ttsStop.setOnClickListener { stopSpeaking() }
+        binding.ttsStop.setOnClickListener { speech.stop() }
 
         // Replies (and the busy state) outlive this activity instance; a
         // recreated one picks both up here — plus any unanswered confirm.
@@ -426,7 +393,7 @@ class ChatActivity : AppCompatActivity() {
         lifecycleScope.launch {
             ChatRequests.partial.collect { renderPartial(it) }
         }
-        showPendingConfirm()
+        approvals.showPending()
     }
 
     override fun onStart() {
@@ -446,15 +413,14 @@ class ChatActivity : AppCompatActivity() {
             hostAgents = emptyList()
             AgentService.restartIfRunning(this)
             // Different host — its chats have nothing to do with the query.
-            searchQuery = ""
-            binding.drawerSearch.setText("")
+            drawer.search("")
             loadChat(null)
         } else {
             profile = current
         }
         refreshModelChip()
         updateHostState()
-        refreshChatList()
+        drawer.refresh()
         updateWelcome()
         autoConnect()
     }
@@ -466,15 +432,13 @@ class ChatActivity : AppCompatActivity() {
             // pending attachments below are filed under it.
             loadChat(profile?.let { p -> ChatStore.load(this, p.id, chatId) } ?: Chat(id = chatId))
         }
-        state?.let { restorePendingAttachments(it) }
+        state?.let { attachments.restore(it) }
         state?.getString(STATE_DRAFT)?.let { draft ->
             binding.input.setText(draft)
             binding.input.setSelection(draft.length)
         }
         state?.getString(STATE_SEARCH)?.let { query ->
-            // setText fires the watcher → refreshChatList() with the query.
-            binding.drawerSearch.setText(query)
-            binding.drawerSearch.setSelection(query.length)
+            drawer.search(query)
         }
     }
 
@@ -497,12 +461,12 @@ class ChatActivity : AppCompatActivity() {
         outState.putBoolean(STATE_HISTORY_VISIBLE, !historyPanel.isSideBySide && historyPanel.isOpen)
         outState.putString(STATE_DRAFT, binding.input.text?.toString())
         outState.putString(STATE_CHAT_ID, chat.id)
-        savePendingAttachments(outState)
-        if (searchQuery.isNotBlank()) outState.putString(STATE_SEARCH, searchQuery)
+        attachments.save(outState)
+        if (drawer.searchQuery.isNotBlank()) outState.putString(STATE_SEARCH, drawer.searchQuery)
     }
 
     override fun onStop() {
-        approvalHistoryDialog?.dismiss()
+        approvals.dismissHistory()
         super.onStop()
         dictation.leaveComposer()
     }
@@ -512,18 +476,16 @@ class ChatActivity : AppCompatActivity() {
         skipTypewriter()
         dictation.cancel()
         ChatRequests.detach(replyListener)
-        confirmDialog?.dismiss()
-        confirmDialog = null
+        approvals.dismissPending()
         // Rotation keeps the unsent attachments (restored from the bundle).
-        if (!isChangingConfigurations) discardPendingAttachments()
+        if (!isChangingConfigurations) attachments.discard()
         if (AgentHolder.micStreaming.value) {
             // Leaving the chat ends the user's explicit streaming context.
             Thread({ AgentHolder.micSession?.stopSession("chat closed") }, "mic-session-stop")
                 .apply { isDaemon = true }
                 .start()
         }
-        tts?.shutdown()
-        tts = null
+        speech.shutdown()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -546,13 +508,70 @@ class ChatActivity : AppCompatActivity() {
         pendingAutoAction = null
         when (action) {
             AUTO_VOICE -> if (profile != null) toggleDictation()
-            AUTO_CAMERA -> ensureCameraPermissionThenCapture()
+            AUTO_CAMERA -> attachments.captureWithPermission()
+            // posted: the keyboard ignores a window that has no focus yet
+            AUTO_TYPE -> binding.input.post {
+                binding.input.requestFocus()
+                WindowCompat.getInsetsController(window, binding.input).show(WindowInsetsCompat.Type.ime())
+            }
         }
+    }
+
+    /**
+     * The speech source is picked per recording: the setting may change while
+     * this chat stays open.
+     */
+    private fun dictationSource(): DictationSource {
+        val device = LocalDictationSource(SttEngine.get(this))
+        return object : DictationSource {
+            private var active: DictationSource = device
+
+            override suspend fun prepare(): Boolean {
+                val account = VoiceStore.sttAccount(this@ChatActivity)
+                active = if (account == null) device else ProviderDictationSource(
+                    account,
+                    SttEngine.get(this@ChatActivity),
+                ) { error, rescued ->
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        val text = voiceErrorText(account.provider, error)
+                        snack(if (rescued) getString(R.string.voice_rescued_fmt, text) else text)
+                    }
+                }
+                return active.prepare()
+            }
+
+            override fun open(onFailure: () -> Unit) = active.open(onFailure)
+        }
+    }
+
+    /** Says why sending will not work and offers the way out; the endless bar said neither. */
+    private fun renderOffline(status: HostStatus) {
+        val offline = status is HostStatus.Unreachable || status is HostStatus.Reconnecting || status is HostStatus.Idle
+        binding.offlineBanner.visibility = if (profile != null && offline) View.VISIBLE else View.GONE
+        if (!offline) return
+        binding.offlineText.text = when (status) {
+            is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
+            is HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
+            else -> getString(R.string.not_connected)
+        }
+        binding.offlineDot.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(
+                this,
+                when (status) {
+                    is HostStatus.Unreachable -> R.color.unreachable
+                    is HostStatus.Reconnecting -> R.color.connecting
+                    else -> R.color.disconnected
+                },
+            ),
+        )
     }
 
     private fun refreshTitle() {
         binding.toolbar.title =
             chat.title.ifBlank { getString(R.string.new_chat) }
+        // an empty chat has nothing to rename, move or export
+        binding.toolbar.menu.findItem(R.id.chat_more)?.isVisible = chat.messages.isNotEmpty()
     }
 
     /**
@@ -562,7 +581,7 @@ class ChatActivity : AppCompatActivity() {
      */
     private fun refreshModelChip() {
         val active = profile
-        binding.toolbar.subtitle = when {
+        val target = when {
             active == null -> null
             active.usesAgent -> getString(R.string.chat_target_agent)
             else -> {
@@ -573,6 +592,8 @@ class ChatActivity : AppCompatActivity() {
                 listOfNotNull(model.ifBlank { null }, name).joinToString(" · ").ifBlank { null }
             }
         }
+        // the arrow says the line can be tapped
+        binding.toolbar.subtitle = target?.let { "$it ▾" }
     }
 
     private fun refreshAgentChip() = refreshModelChip()
@@ -608,68 +629,11 @@ class ChatActivity : AppCompatActivity() {
             if (hasProfile) View.GONE else View.VISIBLE
         binding.composerCard.visibility =
             if (hasProfile) View.VISIBLE else View.GONE
+        renderOffline(AgentHolder.hostStatus.value)
         if (!hasProfile) {
             binding.typing.visibility = View.GONE
             binding.listening.visibility = View.GONE
         }
-    }
-
-    private fun refreshChatList() {
-        val active = profile
-        binding.drawerProfileName.text =
-            if (active == null) getString(R.string.no_profile)
-            else active.name.ifBlank { getString(R.string.unnamed_profile) }
-        binding.drawerProfileName.setOnClickListener { showHostSwitcher() }
-        renderProjectRows()
-        val query = searchQuery.trim()
-        val filtered = if (active == null || query.isEmpty()) {
-            if (active == null) emptyList() else ChatStore.list(this, active.id)
-        } else {
-            ChatStore.search(this, active.id, query)
-        }
-        binding.searchEmpty.setText(
-            when {
-                query.isNotEmpty() -> R.string.no_search_results
-                active == null -> R.string.no_host_body
-                else -> R.string.chat_history_empty
-            },
-        )
-        binding.searchEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        drawerAdapter.submit(filtered, query = query.ifEmpty { null }, selectedId = chat.id)
-    }
-
-    /**
-     * Tap the profile name in the drawer: pick another paired host without
-     * leaving the chat. Switching stops the old agent and starts a new one
-     * bound to the selected profile.
-     */
-    private fun showHostSwitcher() {
-        val profiles = ProfileStore.list(this)
-        if (profiles.isEmpty()) {
-            startActivity(Intent(this, HostsActivity::class.java))
-            return
-        }
-        val activeId = profile?.id
-        val labels = mutableListOf(getString(R.string.hosts_manage_row)).also { list ->
-            profiles.forEach { list += it.name.ifBlank { getString(R.string.unnamed_profile) } }
-        }
-        val ids = mutableListOf<String?>("manage").also { list ->
-            profiles.forEach { list += it.id }
-        }
-        val checked = ids.indexOf(activeId).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.hosts_title)
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-                dialog.dismiss()
-                when (val id = ids[which]) {
-                    "manage" -> startActivity(Intent(this, HostsActivity::class.java))
-                    null -> Unit
-                    else -> {
-                        if (id != activeId) switchHost(id)
-                    }
-                }
-            }
-            .show()
     }
 
     private fun switchHost(profileId: String) {
@@ -681,296 +645,24 @@ class ChatActivity : AppCompatActivity() {
         // raced (stopSelf() from the first could tear down the service the
         // second one was about to use).
         AgentService.restartIfRunning(this)
-        searchQuery = ""
-        binding.drawerSearch.setText("")
+        drawer.search("")
         loadChat(null)
         refreshModelChip()
         refreshAgentChip()
         updateHostState()
-        refreshChatList()
+        drawer.refresh()
         autoConnect()
     }
 
-    // ------------------------------------------------------------- projects
-
-    /** Drawer chat-search text; blank = search off (plain list). */
-    private var searchQuery: String = ""
-
     /** Message to scroll to + pulse after the next loadChat (search open). */
     private var pendingHighlightMessageId: String? = null
-
-    /** Projects section fold state survives restarts; read in onCreate. */
-    private var projectsExpanded: Boolean = true
-
-    private fun toggleProjects() {
-        projectsExpanded = !projectsExpanded
-        AppPrefs.setProjectsExpanded(this, projectsExpanded)
-        renderProjectRows()
-    }
-
-    private fun renderProjectRows() {
-        val active = profile
-        val projects = if (active == null) emptyList() else ProjectStore.list(this, active.id)
-        val inflater = LayoutInflater.from(this)
-        binding.projectsTitle.text = getString(R.string.projects_title)
-        binding.projectsCount.text = if (projects.isEmpty()) "" else getString(
-            R.string.projects_count_fmt,
-            projects.size,
-        )
-        binding.projectsArrow.animate().rotation(if (projectsExpanded) 180f else 0f).setDuration(150).start()
-        binding.projectRows.visibility = if (projectsExpanded) View.VISIBLE else View.GONE
-        binding.projectRows.removeAllViews()
-        projects.forEach { project ->
-            val row = ItemProjectRowBinding.inflate(inflater, binding.projectRows, false)
-            row.projectName.text = project.name.ifBlank { getString(R.string.unnamed_profile) }
-            val chats = ChatStore.list(this, active?.id.orEmpty()).count { it.projectId == project.id }
-            row.projectCount.text = chats.toString()
-            row.root.setOnClickListener {
-                startActivity(ProjectChatsActivity.intent(this, active?.id.orEmpty(), project.id, project.name))
-            }
-            row.root.setOnLongClickListener { showProjectMenu(project); true }
-            binding.projectRows.addView(row.root)
-        }
-    }
-
-    /** Long-press on a project row: files / rename / delete. */
-    private fun showProjectMenu(project: dev.vynkor.agent.agent.Project) {
-        val active = profile ?: return
-        val options = arrayOf(
-            getString(R.string.project_files_menu),
-            getString(R.string.rename_chat),
-            getString(R.string.delete_chat),
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(project.name)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> ProjectFilesActivity.start(this, active.id, project.id, project.name)
-                    1 -> {
-                        val input = EditText(this)
-                        input.hint = getString(R.string.project_name_hint)
-                        input.setText(project.name)
-                        val holder = FrameLayout(this)
-                        val pad = (24 * resources.displayMetrics.density).toInt()
-                        holder.setPadding(pad, pad, pad, 0)
-                        holder.addView(input)
-                        MaterialAlertDialogBuilder(this)
-                            .setTitle(R.string.rename_project)
-                            .setView(holder)
-                            .setPositiveButton(android.R.string.ok) { _, _ ->
-                                val name = input.text.toString().trim()
-                                if (name.isNotBlank()) {
-                                    ProjectStore.rename(this, active.id, project.id, name)
-                                    refreshChatList()
-                                }
-                            }
-                            .setNegativeButton(R.string.cancel, null)
-                            .show()
-                    }
-                    2 -> MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.delete_project)
-                        .setMessage(R.string.delete_project_confirm)
-                        .setPositiveButton(R.string.delete_chat) { _, _ ->
-                            ProjectStore.delete(this, active.id, project.id)
-                            ProjectFilesStore.deleteProjectDir(this, active.id, project.id)
-                            ChatStore.clearProject(this, active.id, project.id)
-                            refreshChatList()
-                            refreshTitle()
-                        }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
-                }
-            }
-            .show()
-    }
-
-    private fun showNewProjectDialog() {
-        val active = profile ?: return
-        val input = EditText(this)
-        input.hint = getString(R.string.project_name_hint)
-        input.inputType = android.text.InputType.TYPE_CLASS_TEXT
-        val holder = FrameLayout(this)
-        val pad = (24 * resources.displayMetrics.density).toInt()
-        holder.setPadding(pad, pad, pad, 0)
-        holder.addView(input)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.new_project)
-            .setView(holder)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotBlank()) {
-                    ProjectStore.save(this, active.id, Project(name = name))
-                    projectsExpanded = true
-                    AppPrefs.setProjectsExpanded(this, true)
-                    refreshChatList()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
 
     private fun updateWelcome() {
         val show = profile != null && chat.messages.isEmpty()
         binding.welcomeState.visibility = if (show) View.VISIBLE else View.GONE
         if (show) {
-            binding.welcomeGreeting.text = "${greetingText()}, ${profile?.name?.ifBlank { null } ?: "vynkor"}"
+            binding.welcomeGreeting.text = greeting()
         }
-    }
-
-    private fun greetingText(): String {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return getString(
-            when (hour) {
-                in 5..11 -> R.string.greeting_morning
-                in 12..17 -> R.string.greeting_afternoon
-                in 18..22 -> R.string.greeting_evening
-                else -> R.string.greeting_night
-            },
-        )
-    }
-    private fun showAttachMenu() {
-        val popup = PopupMenu(this, binding.attachButton)
-        popup.menu.add(0, 1, 0, R.string.attach_camera_photo)
-        popup.menu.add(0, 2, 1, R.string.attach_photo)
-        popup.menu.add(0, 3, 2, R.string.attach_file)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    ensureCameraPermissionThenCapture()
-                    true
-                }
-                2 -> {
-                    mediaPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                    )
-                    true
-                }
-                3 -> {
-                    filePicker.launch(arrayOf("*/*"))
-                    true
-                }
-                else -> false
-            }
-        }
-        popup.show()
-    }
-
-    /**
-     * The manifest declares CAMERA, so ACTION_IMAGE_CAPTURE needs the runtime
-     * grant on modern Android even though the system camera app does the work.
-     */
-    private fun ensureCameraPermissionThenCapture() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            launchCameraCapture()
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
-    private fun launchCameraCapture() {
-        val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
-        val target = java.io.File(dir, "pending_${System.currentTimeMillis()}.jpg")
-        pendingCameraFile = target
-        val ok = runCatching {
-            cameraLauncher.launch(
-                androidx.core.content.FileProvider.getUriForFile(
-                    this,
-                    "$packageName.fileprovider",
-                    target,
-                ),
-            )
-        }
-        if (ok.isFailure) {
-            pendingCameraFile = null
-            snack(R.string.camera_capture_failed)
-        }
-    }
-
-    /**
-     * Copies off the main thread (up to 100 MB — the old inline copy could
-     * ANR). A chat switched meanwhile gets nothing; the orphan is removed.
-     */
-    private fun addPendingAttachment(uri: Uri, displayName: String?, mimeHint: String?, afterCopy: () -> Unit = {}) {
-        val chatId = chat.id
-        lifecycleScope.launch {
-            val attachment = withContext(Dispatchers.IO) {
-                AttachmentStore.copyIn(this@ChatActivity, chatId, uri, displayName, mimeHint)
-            }
-            afterCopy()
-            if (attachment == null) {
-                snack(R.string.attachment_failed_copy_generic)
-                return@launch
-            }
-            if (chat.id != chatId) {
-                AttachmentStore.deleteAll(this@ChatActivity, chatId, listOf(attachment))
-                return@launch
-            }
-            pendingAttachments.add(attachment)
-            renderPendingAttachmentChips()
-        }
-    }
-
-    private fun renderPendingAttachmentChips() {
-        val group: ChipGroup = binding.pendingAttachments
-        group.removeAllViews()
-        pendingAttachments.forEach { attachment ->
-            val chip = Chip(ContextThemeWrapper(this, com.google.android.material.R.style.Widget_Material3_Chip_Input))
-            chip.text = "${attachment.name} · ${attachment.humanSize()}"
-            chip.isCloseIconVisible = true
-            chip.closeIconContentDescription = getString(R.string.attachment_remove)
-            chip.setOnCloseIconClickListener {
-                AttachmentStore.deleteAll(this, chat.id, listOf(attachment))
-                pendingAttachments.remove(attachment)
-                renderPendingAttachmentChips()
-            }
-            group.addView(chip)
-        }
-        updateComposerButtons()
-    }
-
-    private fun savePendingAttachments(out: Bundle) {
-        if (pendingAttachments.isEmpty()) return
-        out.putStringArrayList(STATE_ATT_IDS, ArrayList(pendingAttachments.map { it.id }))
-        out.putStringArrayList(STATE_ATT_NAMES, ArrayList(pendingAttachments.map { it.name }))
-        out.putStringArrayList(STATE_ATT_MIMES, ArrayList(pendingAttachments.map { it.mime }))
-        out.putLongArray(STATE_ATT_SIZES, pendingAttachments.map { it.sizeBytes }.toLongArray())
-    }
-
-    private fun restorePendingAttachments(state: Bundle) {
-        val ids = state.getStringArrayList(STATE_ATT_IDS) ?: return
-        val names = state.getStringArrayList(STATE_ATT_NAMES) ?: return
-        val mimes = state.getStringArrayList(STATE_ATT_MIMES) ?: return
-        val sizes = state.getLongArray(STATE_ATT_SIZES) ?: return
-        ids.indices.forEach { i ->
-            val attachment = Attachment(ids[i], names[i], mimes[i], sizes[i])
-            // Skip entries whose bytes are gone (e.g. swept after process death).
-            if (AttachmentStore.fileFor(this, chat.id, attachment).exists()) {
-                pendingAttachments.add(attachment)
-            }
-        }
-        renderPendingAttachmentChips()
-    }
-
-    private fun clearPendingAttachmentChips() {
-        pendingAttachments.clear()
-        binding.pendingAttachments.removeAllViews()
-        updateComposerButtons()
-    }
-
-    private fun discardPendingAttachments() {
-        AttachmentStore.deleteAll(this, chat.id, pendingAttachments.toList())
-        clearPendingAttachmentChips()
-    }
-
-    private fun openAttachment(chatId: String, attachment: Attachment) {
-        val intent = AttachmentStore.viewIntent(this, chatId, attachment)
-        if (intent == null) {
-            snack(R.string.file_view_failed)
-            return
-        }
-        runCatching { startActivity(intent) }.onFailure { snack(R.string.file_view_failed) }
     }
 
     /** Tries to reach the last active host as soon as the app opens. */
@@ -993,7 +685,7 @@ class ChatActivity : AppCompatActivity() {
         dictation.cancel()
         skipTypewriter()
         drafts[chat.id] = binding.input.text?.toString().orEmpty()
-        discardPendingAttachments()
+        attachments.discard()
         // A fresh chat lands in the default inbox ("No project"); project
         // chats are created from the project screen.
         chat = loaded ?: Chat()
@@ -1008,7 +700,7 @@ class ChatActivity : AppCompatActivity() {
             binding.input.setText(draft)
             binding.input.setSelection(draft.length)
         }
-        refreshChatList()
+        drawer.refresh()
         consumePendingHighlight()
     }
 
@@ -1039,136 +731,12 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    private fun showChatMenu(target: Chat) {
-        val options = arrayOf(
-            getString(if (target.pinned) R.string.unpin_chat else R.string.pin_chat),
-            getString(R.string.rename_chat),
-            getString(R.string.chat_duplicate),
-            getString(R.string.move_to_project),
-            getString(R.string.export_chat),
-            getString(R.string.delete_chat),
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(target.title.ifBlank { getString(R.string.new_chat) })
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> {
-                        profile?.let {
-                            ChatStore.setPinned(this, it.id, target.id, !target.pinned)
-                        }
-                        refreshChatList()
-                    }
-                    1 -> renameChat(target)
-                    2 -> duplicateChat(target)
-                    3 -> moveToProjectDialog(target)
-                    4 -> exportChat(target)
-                    5 -> confirmDelete(target)
-                }
-            }
-            .show()
-    }
-
-    /** Twin of [target]: same project and content, fresh ids everywhere. */
-    private fun duplicateChat(target: Chat) {
-        val active = profile ?: return
-        if (ChatStore.cloneChat(this, active.id, target.id) != null) {
-            com.google.android.material.snackbar.Snackbar.make(
-                binding.root,
-                R.string.chat_duplicated,
-                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT,
-            ).show()
-        }
-        refreshChatList()
-    }
-
-    private fun exportChat(target: Chat) {
-        val title = target.title.ifBlank { getString(R.string.new_chat) }
-        val markdown = buildString {
-            append("# ").appendLine(title)
-            target.messages.forEach { message ->
-                appendLine()
-                val who = when (message.role) {
-                    "user" -> getString(R.string.export_role_user)
-                    "error" -> getString(R.string.export_role_error)
-                    else -> getString(R.string.export_role_ai)
-                }
-                appendLine("**$who:**")
-                appendLine()
-                appendLine(message.content)
-            }
-        }
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, markdown)
-        }
-        startActivity(Intent.createChooser(send, getString(R.string.export_chat)))
-    }
-
-    private fun moveToProjectDialog(target: Chat) {
-        val active = profile ?: return
-        val projects = ProjectStore.list(this, active.id)
-        val labels = mutableListOf(getString(R.string.no_project_item))
-        labels.addAll(projects.map { it.name })
-        val ids = mutableListOf<String?>(null)
-        ids.addAll(projects.map { it.id })
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.move_to_project)
-            .setItems(labels.toTypedArray()) { _, which ->
-                ChatStore.moveToProject(this, active.id, target.id, ids[which])
-                if (target.id == chat.id) chat = chat.copy(projectId = ids[which].orEmpty())
-                refreshChatList()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun renameChat(target: Chat) {
-        val input = EditText(this)
-        input.hint = getString(R.string.rename_chat_hint)
-        input.setText(target.title)
-        input.setSelection(input.text.length)
-        val holder = FrameLayout(this)
-        val pad = (24 * resources.displayMetrics.density).toInt()
-        holder.setPadding(pad, pad, pad, 0)
-        holder.addView(input)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.rename_chat)
-            .setView(holder)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val title = input.text.toString().trim()
-                profile?.let { ChatStore.rename(this, it.id, target.id, title) }
-                if (target.id == chat.id) {
-                    chat = chat.copy(title = title)
-                    refreshTitle()
-                }
-                refreshChatList()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun confirmDelete(target: Chat) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.delete_chat)
-            .setMessage(R.string.delete_chat_confirm)
-            .setPositiveButton(R.string.delete_chat) { _, _ ->
-                profile?.let { ChatStore.delete(this, it.id, target.id) }
-                if (target.id == chat.id) {
-                    loadChat(null)
-                }
-                refreshChatList()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
     // ------------------------------------------------------------------ send
 
     private fun sendMessage(input: EditText) {
         val text = input.text?.toString()?.trim().orEmpty()
         if (busy) return
-        if (text.isEmpty() && pendingAttachments.isEmpty()) return
+        if (text.isEmpty() && attachments.isEmpty) return
         if (profile != null && !AgentHolder.connectionState.value) {
             val status = AgentHolder.hostStatus.value
             val message = when (status) {
@@ -1195,14 +763,12 @@ class ChatActivity : AppCompatActivity() {
         skipTypewriter()
         input.setText("")
 
-        val attachments = pendingAttachments.toList()
-        clearPendingAttachmentChips()
-        appendMessage(ChatMessage("user", text, attachments = attachments))
+        appendMessage(ChatMessage("user", text, attachments = attachments.take()))
         hapticTick()
         if (chat.title.isBlank()) {
             chat = ChatStore.autoTitle(chat)
             profile?.let { ChatStore.save(this, it.id, chat) }
-            refreshChatList()
+            drawer.refresh()
             refreshTitle()
         }
 
@@ -1227,9 +793,7 @@ class ChatActivity : AppCompatActivity() {
         val active = profile ?: return
         val agent = AgentHolder.agent ?: return
         val target = chat
-        runRequest(active.id, target.id) {
-            if (active.usesAgent) askAgent(agent, active, target) else askModel(agent, active, target)
-        }
+        runRequest(active.id, target.id) { completion.ask(agent, active, target) }
     }
 
     /**
@@ -1245,152 +809,9 @@ class ChatActivity : AppCompatActivity() {
         when (reply) {
             is Reply.Text -> deliver(profileId, chatId, ChatMessage("assistant", reply.content), reveal = !reply.streamed)
             is Reply.Error -> deliver(profileId, chatId, ChatMessage("error", reply.message))
-            is Reply.Confirm -> showPendingConfirm()
+            is Reply.Confirm -> approvals.showPending()
         }
     }
-
-    /** Model route: bare ai.chat_completion over the bounded history. */
-    private fun askModel(agent: dev.vynkor.agent.Agent, active: HostProfile, target: Chat): Reply {
-        // R-05: bounded history window. Only roles the API accepts — local
-        // "error" bubbles used to be sent and made the provider reject the
-        // whole request.
-        val history = conversation(target).takeLast(HISTORY_WINDOW)
-            .map { it.role to it.content.ifBlank { ATTACHMENT_ONLY } }
-        val contextBlock = buildContextBlock(active.id, target)
-        val messages = if (contextBlock != null) listOf("system" to contextBlock) + history else history
-        // CD-03: streamed — text shows up as it is generated, and Stop ends
-        // the generation host-side instead of just hiding the reply
-        val reply = AiClient.chatStream(
-            agent,
-            active.copy(aiModel = active.hostModel(hostModels)),
-            messages,
-            onDelta = { ChatRequests.appendPartial(active.id, target.id, it) },
-            onCancelable = ChatRequests::setCancelHook,
-        )
-        return Reply.Text(reply.content, streamed = true)
-    }
-
-    /** Agent route: the last user turn is the goal, the rest is context. */
-    private fun askAgent(agent: dev.vynkor.agent.Agent, active: HostProfile, target: Chat): Reply {
-        val turns = conversation(target)
-        val lastUser = turns.indexOfLast { it.role == "user" }
-        val goal = turns.getOrNull(lastUser)?.content?.ifBlank { ATTACHMENT_ONLY } ?: return Reply.Error(getString(R.string.agent_goal_empty))
-        val prior = turns.take(maxOf(lastUser, 0)).takeLast(HISTORY_WINDOW)
-            .joinToString("\n") { "${if (it.role == "user") "User" else "Assistant"}: ${it.content}" }
-        val context = listOfNotNull(
-            buildContextBlock(active.id, target),
-            prior.ifBlank { null }?.let { "Conversation so far:\n$it" },
-        ).joinToString("\n\n").ifBlank { null }
-        return goalReply(AiClient.goalStart(agent, active, goal, context, target.title))
-    }
-
-    private fun goalReply(outcome: dev.vynkor.agent.agent.GoalOutcome): Reply = when (outcome) {
-        is dev.vynkor.agent.agent.GoalOutcome.Answer ->
-            if (outcome.text.isBlank()) Reply.Error(getString(R.string.agent_goal_empty))
-            else Reply.Text(outcome.text)
-        is dev.vynkor.agent.agent.GoalOutcome.NeedsConfirmation -> Reply.Confirm(outcome.goalId, outcome.tool, outcome.approvalStep)
-        is dev.vynkor.agent.agent.GoalOutcome.Declined ->
-            Reply.Text(getString(R.string.agent_goal_declined, outcome.detail))
-        is dev.vynkor.agent.agent.GoalOutcome.Failed ->
-            if (outcome.status == "max_steps_reached" && outcome.detail.isBlank()) {
-                Reply.Error(getString(R.string.agent_goal_max_steps))
-            } else if (outcome.status == "max_steps_reached") {
-                Reply.Text(outcome.detail)
-            } else {
-                Reply.Error(getString(R.string.agent_goal_failed, outcome.detail.ifBlank { outcome.status }))
-            }
-    }
-
-    /**
-     * The agent halted before a tool marked requires_confirmation. The
-     * prompt stays parked in [ChatRequests] until answered, so a dialog that
-     * rotation dismissed is shown again instead of stalling the goal.
-     */
-    private fun showPendingConfirm() {
-        val pending = ChatRequests.pendingConfirm ?: return
-        if (isFinishing || isDestroyed || confirmDialog?.isShowing == true) return
-        fun resume(approve: Boolean) {
-            confirmDialog = null
-            // Offline: keep the confirm parked so the next screen asks again
-            // instead of the goal stalling host-side forever.
-            val agent = AgentHolder.agent ?: run { snack(getString(R.string.not_connected)); return }
-            val taken = ChatRequests.takeConfirm(pending.confirm.goalId, pending.confirm.approvalStep) ?: return
-            runRequest(taken.profileId, taken.chatId) {
-                goalReply(AiClient.goalResume(agent, taken.confirm.goalId, approve, taken.confirm.approvalStep))
-            }
-        }
-        confirmDialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.agent_confirm_title)
-            .setMessage(getString(R.string.agent_confirm_message, pending.confirm.tool))
-            .setCancelable(false)
-            .setPositiveButton(R.string.agent_confirm_allow) { _, _ -> resume(true) }
-            .setNegativeButton(R.string.agent_confirm_deny) { _, _ -> resume(false) }
-            .show()
-    }
-
-    private var approvalHistoryDialog: androidx.appcompat.app.AlertDialog? = null
-
-    private fun showApprovalHistory() {
-        val agent = AgentHolder.agent
-        val host = profile?.id
-        if (agent == null || host == null || !AgentHolder.connectionState.value) {
-            snack(getString(R.string.not_connected))
-            return
-        }
-        approvalHistoryDialog?.dismiss()
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.approval_history)
-            .setMessage(R.string.approval_loading)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNeutralButton(R.string.approval_refresh) { _, _ -> showApprovalHistory() }
-            .show()
-        approvalHistoryDialog = dialog
-        val job = lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { AiClient.recentApprovals(agent) { isActive && AgentHolder.agent === agent } }
-            }
-            if (!dialog.isShowing || profile?.id != host || AgentHolder.agent !== agent) {
-                dialog.dismiss()
-                return@launch
-            }
-            val page = result.getOrNull()
-            if (page == null) {
-                dialog.setMessage(getString(R.string.approval_unavailable))
-                return@launch
-            }
-            val header = getString(when {
-                page.partial -> R.string.approval_partial
-                page.entries.isEmpty() -> R.string.approval_empty
-                else -> R.string.approval_scope
-            })
-            val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-            dialog.setMessage(buildString {
-                append(header)
-                for (entry in page.entries) {
-                    val label = when (entry.decision) {
-                        AiClient.Decision.PENDING -> R.string.approval_pending
-                        AiClient.Decision.DECLINED -> R.string.approval_denied
-                        AiClient.Decision.ALLOWED -> R.string.approval_allowed
-                        AiClient.Decision.FAILED -> R.string.approval_failed
-                        AiClient.Decision.UNKNOWN -> R.string.approval_unknown
-                    }
-                    append("\n\n").append(getString(label))
-                    if (entry.updated > 0) append(" · ").append(format.format(java.util.Date(entry.updated)))
-                    append("\n").append(entry.tool)
-                }
-            })
-        }
-        dialog.setOnDismissListener {
-            job.cancel()
-            if (approvalHistoryDialog === dialog) approvalHistoryDialog = null
-        }
-    }
-
-    private var confirmDialog: androidx.appcompat.app.AlertDialog? = null
-
-    /** user/assistant turns only — local error bubbles never go to the host. */
-    private fun conversation(target: Chat): List<ChatMessage> =
-        target.messages.filter { it.role == "user" || it.role == "assistant" }
 
     /**
      * Appends a reply to the chat it belongs to. When the user switched chats
@@ -1410,7 +831,7 @@ class ChatActivity : AppCompatActivity() {
             profileId,
             stored.copy(messages = stored.messages + message, updatedAt = System.currentTimeMillis()),
         )
-        refreshChatList()
+        drawer.refresh()
     }
 
     /**
@@ -1448,33 +869,6 @@ class ChatActivity : AppCompatActivity() {
 
     private var showingPartial = false
 
-    /** System-role block: project name + project files + last user attachments. */
-    private fun buildContextBlock(profileId: String, chat: Chat): String? {
-        val projectId = chat.projectId.takeIf { it.isNotBlank() }
-        val sources = mutableListOf<AiContext.Source>()
-        sources += ProjectFilesStore.contextSources(this, profileId, projectId)
-        chat.messages.lastOrNull { it.role == "user" && it.attachments.isNotEmpty() }
-            ?.attachments
-            ?.forEach { attachment ->
-                sources += AiContext.Source(
-                    name = attachment.name,
-                    typeLabel = attachmentTypeLabel(attachment),
-                    sizeLabel = attachment.humanSize(),
-                    textContent = AttachmentStore.readTextForContext(this, chat.id, attachment),
-                )
-            }
-        val projectName = projectId?.let { pid ->
-            ProjectStore.list(this, profileId).firstOrNull { it.id == pid }?.name
-        }
-        return AiContext.buildBlock(projectName, sources)
-    }
-
-    private fun attachmentTypeLabel(attachment: Attachment): String = when {
-        attachment.isImage -> "photo"
-        attachment.isVideo -> "video"
-        else -> "file"
-    }
-
     private fun appendMessage(message: ChatMessage, scrollToEnd: Boolean = false) {
         val updated = chat.copy(
             messages = chat.messages + message,
@@ -1485,8 +879,9 @@ class ChatActivity : AppCompatActivity() {
             if (scrollToEnd) binding.messages.scrollToPosition(adapter.itemCount - 1)
         }
         profile?.let { ChatStore.save(this, it.id, updated) }
+        refreshTitle()
         updateWelcome()
-        refreshChatList()
+        drawer.refresh()
     }
 
     // -------------------------------------------------- message operations
@@ -1501,44 +896,27 @@ class ChatActivity : AppCompatActivity() {
         adapter.submit(updated.messages)
         profile?.let { ChatStore.save(this, it.id, updated) }
         updateWelcome()
-        refreshChatList()
+        drawer.refresh()
     }
 
     private fun editMessage(message: ChatMessage) {
-        val input = EditText(this)
-        input.hint = getString(R.string.edit_message_hint)
-        input.setText(message.content)
-        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        val holder = FrameLayout(this)
-        val pad = (24 * resources.displayMetrics.density).toInt()
-        holder.setPadding(pad, pad, pad, 0)
-        holder.addView(input)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.edit_message)
-            .setView(holder)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val text = input.text.toString().trim()
-                if (text.isEmpty()) return@setPositiveButton
-                stopSpeaking()
-                // timestamp bump so DiffUtil's content check sees the change
-                updateMessages { list ->
-                    list.map {
-                        if (it.id == message.id) {
-                            it.copy(content = text, timestamp = System.currentTimeMillis())
-                        } else {
-                            it
-                        }
-                    }
-                }
+        askText(
+            R.string.edit_message,
+            R.string.edit_message_hint,
+            message.content,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+        ) { text ->
+            if (text.isEmpty()) return@askText
+            speech.stop()
+            // timestamp bump so DiffUtil's content check sees the change
+            updateMessages { list ->
+                list.map { if (it.id == message.id) it.copy(content = text, timestamp = System.currentTimeMillis()) else it }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun deleteMessage(message: ChatMessage) {
-        stopSpeaking()
+        speech.stop()
         updateMessages { list -> list.filterNot { it.id == message.id } }
     }
 
@@ -1549,7 +927,7 @@ class ChatActivity : AppCompatActivity() {
             snack(it)
             return
         }
-        stopSpeaking()
+        speech.stop()
         val idx = chat.messages.indexOfFirst { it.id == message.id }
         if (idx < 0) return
         updateMessages { it.take(idx) }
@@ -1604,7 +982,7 @@ class ChatActivity : AppCompatActivity() {
 
     /** R-14: one bar covers both long operations — AI request and connecting. */
     private fun updateToolbarProgress() {
-        val connecting = AgentHolder.agent != null && !AgentHolder.connectionState.value
+        val connecting = AgentHolder.hostStatus.value is HostStatus.Connecting
         binding.toolbarProgress.visibility =
             if (busy || connecting) View.VISIBLE else View.GONE
     }
@@ -1624,71 +1002,15 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Single composer action (ui-reference: send swaps with mic in one slot).
-     * Text present and idle → filled send; otherwise mic (red while listening).
-     */
     private fun updateComposerButtons() {
-        val hasText = binding.input.text?.isNotBlank() == true
-        val hasAttachments = pendingAttachments.isNotEmpty()
-        val hostStreaming = AgentHolder.micStreaming.value
-        val action = binding.composerAction
-        action.isEnabled = dictation.phase != DictationController.Phase.RECOGNIZING
-        if (dictation.inProgress || hostStreaming) {
-            val recognizing = dictation.phase == DictationController.Phase.RECOGNIZING
-            action.setIconResource(if (recognizing) R.drawable.ic_mic else R.drawable.ic_stop)
-            action.setIconTintResource(R.color.on_primary_container)
-            action.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(
-                    action,
-                    com.google.android.material.R.attr.colorPrimaryContainer,
-                ),
-            )
-            action.contentDescription = getString(
-                if (recognizing) R.string.voice_recognizing else R.string.voice_stop,
-            )
-            return
+        val action = when {
+            dictation.phase == DictationController.Phase.RECOGNIZING -> ComposerAction.RECOGNIZING
+            dictation.inProgress || AgentHolder.micStreaming.value -> ComposerAction.RECORDING
+            busy -> ComposerAction.STOP
+            binding.input.text?.isNotBlank() == true || !attachments.isEmpty -> ComposerAction.SEND
+            else -> ComposerAction.MIC
         }
-        if (busy) {
-            action.setIconResource(R.drawable.ic_stop)
-            action.setIconTintResource(R.color.on_error)
-            action.backgroundTintList =
-                android.content.res.ColorStateList.valueOf(
-                    com.google.android.material.color.MaterialColors.getColor(
-                        binding.composerCard,
-                        androidx.appcompat.R.attr.colorError,
-                    ),
-                )
-            action.contentDescription = getString(R.string.stop_button)
-            return
-        }
-        if (hasText || hasAttachments) {
-            action.setIconResource(R.drawable.ic_send)
-            action.iconTint = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(
-                    action,
-                    com.google.android.material.R.attr.colorOnPrimary,
-                ),
-            )
-            action.backgroundTintList =
-                android.content.res.ColorStateList.valueOf(
-                    com.google.android.material.color.MaterialColors.getColor(
-                        binding.composerCard,
-                        androidx.appcompat.R.attr.colorPrimary,
-                    ),
-                )
-            action.contentDescription = getString(R.string.send_button)
-        } else {
-            action.setIconResource(R.drawable.ic_mic)
-            action.iconTint = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(
-                    action,
-                    androidx.appcompat.R.attr.colorPrimary,
-                ),
-            )
-            action.backgroundTintList = null
-            action.contentDescription = getString(R.string.mic_button)
-        }
+        action.render(binding.composerAction)
     }
 
     // ----------------------------------------------------- model switcher
@@ -1734,7 +1056,7 @@ class ChatActivity : AppCompatActivity() {
                     true
                 }
                 2 -> {
-                    toggleSpeak(message)
+                    speech.toggle(message)
                     true
                 }
                 3 -> {
@@ -1756,9 +1078,6 @@ class ChatActivity : AppCompatActivity() {
         popup.menu.add(0, 1, 0, R.string.message_fork)
         popup.menu.add(0, 2, 1, R.string.regenerate_reply)
         popup.menu.add(0, 3, 2, R.string.delete_message)
-        // Future plugin actions — reserved, disabled for now.
-        popup.menu.add(0, 4, 3, R.string.message_gmail_draft).isEnabled = false
-        popup.menu.add(0, 5, 4, R.string.message_export_docs).isEnabled = false
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> {
@@ -1810,73 +1129,15 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * TTS is created on first actual use, not at activity creation: devices
-     * without a speech engine then only surface the failure when the user
-     * really asks to listen — not with a toast on every app entry.
-     */
-    private fun ttsEngine(): TtsEngine? {
-        tts?.let { return it }
-        if (ttsFailed) {
-            snack(R.string.tts_unavailable)
-            return null
-        }
-        val engine = TtsEngine(this)
-        engine.onDone = {
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                hideTtsPill()
-                adapter.setSpeaking(null)
-                // Conversation mode: reply was read aloud — listen again.
-                if (AppPrefs.convMode(this)) {
-                    val idle = !busy &&
-                        AgentHolder.agent != null &&
-                        !dictation.inProgress &&
-                        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                        !AgentHolder.micStreaming.value
-                    if (idle && AppLock.unlocked && (!historyPanel.isOpen || historyPanel.isSideBySide)) toggleDictation()
-                }
-            }
-        }
-        engine.onInitFailed = {
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                ttsFailed = true
-                tts?.shutdown()
-                tts = null
-                snack(R.string.tts_unavailable)
-            }
-        }
-        tts = engine
-        return engine
-    }
-
-    @Volatile
-    private var ttsFailed = false
-
-    private fun toggleSpeak(message: ChatMessage) {
-        val engine = ttsEngine() ?: return
-        if (!engine.isUsable()) {
-            snack(R.string.tts_unavailable)
-            return
-        }
-        if (engine.isSpeaking()) {
-            stopSpeaking()
-        } else {
-            engine.speak(message.content)
-            binding.ttsPill.visibility = View.VISIBLE
-            adapter.setSpeaking(message)
-        }
-    }
-
-    private fun stopSpeaking() {
-        tts?.stop()
-        hideTtsPill()
-        adapter.setSpeaking(null)
-    }
-
-    private fun hideTtsPill() {
-        binding.ttsPill.visibility = View.GONE
+    /** Conversation mode: the reply was read aloud — listen again. */
+    private fun listenAgain() {
+        if (!AppPrefs.convMode(this)) return
+        val idle = !busy &&
+            AgentHolder.agent != null &&
+            !dictation.inProgress &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+            !AgentHolder.micStreaming.value
+        if (idle && AppLock.unlocked && (!historyPanel.isOpen || historyPanel.isSideBySide)) toggleDictation()
     }
 
     // ------------------------------------------------------------- dictation
@@ -1957,10 +1218,6 @@ class ChatActivity : AppCompatActivity() {
         private const val STATE_DRAFT = "state_draft"
         private const val STATE_CHAT_ID = "state_chat_id"
         private const val STATE_SEARCH = "state_search"
-        private const val STATE_ATT_IDS = "state_att_ids"
-        private const val STATE_ATT_NAMES = "state_att_names"
-        private const val STATE_ATT_MIMES = "state_att_mimes"
-        private const val STATE_ATT_SIZES = "state_att_sizes"
 
         /** Widget/shortcut deep actions (voice or camera right after unlock). */
         const val EXTRA_AUTO_ACTION = "auto_action"
@@ -1973,12 +1230,7 @@ class ChatActivity : AppCompatActivity() {
         const val EXTRA_CHAT_ID = "extra_chat_id"
         const val AUTO_VOICE = "voice"
         const val AUTO_CAMERA = "camera"
-
-        /** Stand-in text for a turn that carried only attachments. */
-        private const val ATTACHMENT_ONLY = "(see attached files)"
-
-        /** History window sent to the host AI per message (R-05 payload budget). */
-        private const val HISTORY_WINDOW = 20
+        const val AUTO_TYPE = "type"
 
         /** Typewriter pacing: full reveal in ~1.5 s regardless of length. */
         private const val TYPEWRITER_TICKS = 60
