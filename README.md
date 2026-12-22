@@ -11,8 +11,12 @@ more, each one only after you allow it.
 [Privacy](https://vynkor.win/privacy) ·
 [Report a problem](https://github.com/vynkor-core/vynkor-client-android/issues)
 
-**Status:** not published yet. There is no public APK; build it from source as
-described below. Android 8.0 (API 26) or newer.
+**Download:** [vynkor-orb.apk](https://dl.vynkor.win/android/latest/vynkor-orb.apk)
+(arm64, nearly every phone since 2017) or the
+[universal APK](https://dl.vynkor.win/android/latest/vynkor-orb-universal.apk);
+[checksums](https://dl.vynkor.win/android/latest/SHA256SUMS). Android 8.0
+(API 26) or newer. Not on Google Play: allow your browser to install apps when
+Android asks. The app does not update itself yet.
 
 The application id is `win.vynkor.app`. Kotlin code keeps the
 `dev.vynkor.agent` namespace: the UniFFI bindings and R8 rules are tied to it.
@@ -64,6 +68,17 @@ export VYNKOR_RELEASE_KEY_ALIAS=… VYNKOR_RELEASE_KEY_PASS=…
 ./gradlew :app:assembleRelease
 # → app/build/outputs/apk/release/
 ```
+
+## Release
+
+`source ~/keys/vynkor/signing.env` (the maintainer's key, never in git), raise
+`versionCode` and `versionName`, run `:app:assembleRelease`, then
+`scripts/publish-r2.sh` with the `R2_*` variables. It refuses APKs signed with
+another key and versions already published. Losing the key means installed apps
+can never be updated: keep a copy off the machine.
+
+Without the variables the build falls back to the debug key; such a build and a
+published one cannot update each other.
 
 Run the release build on a phone before shipping it: R8 has broken what debug
 builds never showed (the JNA bridge needs the rules in `app/proguard-rules.pro`).
