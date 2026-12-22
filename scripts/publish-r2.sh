@@ -21,10 +21,6 @@ export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare
 export RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
 export RCLONE_CONFIG_R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
 
-if [[ -n "$(rclone lsf "r2:$bucket/android/v$version/" 2>/dev/null)" ]]; then
-    echo "v$version is already published; raise versionName and versionCode" >&2
-    exit 1
-fi
 all=$(mktemp -d) latest=$(mktemp -d)
 trap 'rm -rf "$all" "$latest"' EXIT
 for abi in arm64-v8a armeabi-v7a x86_64 universal; do
@@ -33,6 +29,11 @@ for abi in arm64-v8a armeabi-v7a x86_64 universal; do
     cp "$apk" "$all/vynkor-orb-$version-$abi.apk"
 done
 (cd "$all" && sha256sum ./*.apk | sed 's, \./, ,' > SHA256SUMS)
+# same files: a half-done run may be finished; other files: the version is taken
+if sums=$(rclone cat "r2:$bucket/android/v$version/SHA256SUMS" 2>/dev/null) && [[ -n "$sums" && "$sums" != "$(cat "$all/SHA256SUMS")" ]]; then
+    echo "v$version is already published with other files; raise versionName and versionCode" >&2
+    exit 1
+fi
 cp "$all/vynkor-orb-$version-arm64-v8a.apk" "$latest/vynkor-orb.apk"
 cp "$all/vynkor-orb-$version-universal.apk" "$latest/vynkor-orb-universal.apk"
 (cd "$latest" && sha256sum vynkor-orb.apk vynkor-orb-universal.apk > SHA256SUMS)
