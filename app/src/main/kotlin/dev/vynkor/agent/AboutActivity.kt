@@ -6,8 +6,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityAboutBinding
+import kotlinx.coroutines.launch
 
 /** What this app is and where to read more. A long press on the version opens the service screen. */
 class AboutActivity : AppCompatActivity() {
@@ -29,6 +34,18 @@ class AboutActivity : AppCompatActivity() {
         }
         binding.versionText.setOnLongClickListener(openService)
         binding.logo.setOnLongClickListener(openService)
+
+        binding.updateCard.isVisible = AppUpdates.supported
+        binding.autoUpdateHint.isVisible = AppUpdates.supported
+        binding.autoUpdate.isChecked = AppPrefs.autoUpdate(this)
+        binding.autoUpdate.setOnCheckedChangeListener { _, checked -> AppPrefs.setAutoUpdate(this, checked) }
+        binding.rowUpdate.rowSubtitle.maxLines = 2
+        binding.rowUpdate.bind(R.drawable.ic_refresh, R.string.update_row) { onUpdateTap() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AppUpdates.state.collect { binding.rowUpdate.subtitle(updateText(it)) }
+            }
+        }
 
         fun link(row: dev.vynkor.agent.databinding.ItemSettingsRowBinding, icon: Int, title: Int, hint: String, url: String) {
             row.bind(icon, title) { openLink(url) }

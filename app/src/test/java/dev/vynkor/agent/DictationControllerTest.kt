@@ -30,6 +30,17 @@ class DictationControllerTest {
     }
 
     @Test
+    fun decliningTheModelReturnsToIdleWithoutAComplaint() = runBlocking {
+        val fixture = Fixture(this, prepareModel = { throw DictationDeclined() })
+        fixture.controller.start()
+        yield()
+
+        assertEquals(DictationController.Phase.IDLE, fixture.controller.phase)
+        assertFalse(fixture.opened)
+        assertTrue(fixture.issues.isEmpty())
+    }
+
+    @Test
     fun leavingComposerFinalizesIntoEditableDraft() = runBlocking {
         val fixture = Fixture(this)
         fixture.controller.start()

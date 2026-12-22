@@ -468,7 +468,7 @@
     <string name="voice_custom_long">Свой сервер (совместимый с OpenAI)</string>
     <string name="voice_no_russian_fmt">%1$s (без русского)</string>
     <string name="voice_stt_phone_hint">Работает без интернета, запись не покидает телефон. Понимает русский.</string>
-    <string name="voice_stt_provider_hint">Когда вы закончите говорить, запись уйдёт с телефона напрямую провайдеру (%1$s) и оплатится по вашему ключу. Если сервис не ответит, речь распознает сам телефон.</string>
+    <string name="voice_stt_provider_hint">Когда вы закончите говорить, запись уйдёт с телефона напрямую провайдеру (%1$s) и оплатится по вашему ключу. Если сервис не ответит, речь распознает сам телефон, когда на нём скачана модель.</string>
     <string name="voice_tts_phone_hint">Голос из настроек Android, бесплатно.</string>
     <string name="voice_tts_provider_hint">Текст ответа уходит провайдеру (%1$s) и оплачивается по вашему ключу. Голос создан ИИ.</string>
     <string name="voice_tts_no_russian_hint">У %1$s нет русского среди языков озвучки, поэтому русские ответы читает телефон. Остальной текст уходит в сервис и оплачивается по вашему ключу. Голос создан ИИ.</string>
@@ -595,4 +595,48 @@
     <string name="account_server_stopped">Остановлен. Запустить на сайте</string>
     <string name="account_server_running">Работает. Подключить телефон через сайт</string>
     <string name="setup_account_button">Войти и говорить без компьютера</string>
+
+    <!-- Downloads: speech model and updates -->
+    <string name="download">Скачать</string>
+    <string name="not_now">Не сейчас</string>
+    <string name="download_hide">Скрыть</string>
+    <string name="download_progress_fmt">%1$s из %2$s</string>
+    <string name="download_failed">Связь прервалась. Скачанное сохранено, загрузка продолжится с того же места.</string>
+    <string name="download_no_space">На телефоне не хватает свободного места.</string>
+    <string name="speech_model_title">Скачать распознавание речи?</string>
+    <string name="speech_model_body">Чтобы телефон сам превращал голос в текст, нужна речевая модель: %1$s, один раз. Она понимает русский, работает без интернета, и запись не покидает телефон. Для других языков выберите провайдера.</string>
+    <string name="speech_model_provider">Выбрать провайдера</string>
+    <string name="speech_model_downloading">Скачивается распознавание речи</string>
+    <string name="speech_model_failed">Не удалось скачать распознавание речи</string>
+    <string name="speech_model_row">Речевая модель</string>
+    <string name="speech_model_missing_fmt">Не скачана · %1$s</string>
+    <string name="speech_model_ready_fmt">На телефоне · %1$s</string>
+    <string name="speech_model_delete_title">Удалить речевую модель?</string>
+    <string name="speech_model_delete_body">Освободится %1$s. Когда начнёте диктовать, приложение предложит скачать её снова.</string>
+    <string name="speech_model_delete">Удалить</string>
+    <string name="update_row">Обновления</string>
+    <string name="update_auto">Скачивать обновления автоматически</string>
+    <string name="update_auto_hint">По Wi-Fi. Установка по вашему нажатию.</string>
+    <string name="update_check">Проверить новую версию</string>
+    <string name="update_checking">Проверяю…</string>
+    <string name="update_latest">У вас последняя версия</string>
+    <string name="update_available_fmt">Версия %1$s · %2$s. Нажмите, чтобы скачать</string>
+    <string name="update_downloading_fmt">Скачивается %1$s: %2$s из %3$s</string>
+    <string name="update_ready_fmt">Версия %1$s готова. Нажмите, чтобы установить</string>
+    <string name="update_installing">Устанавливается…</string>
+    <string name="update_failed_network">Сервер недоступен. Нажмите, чтобы повторить</string>
+    <string name="update_failed_space">Не хватает места. Нажмите, чтобы повторить</string>
+    <string name="update_failed_file">Файл не прошёл проверку и удалён. Нажмите, чтобы повторить</string>
+    <string name="update_failed_install">Android не установил обновление. Нажмите, чтобы повторить</string>
+    <string name="update_banner_ready_fmt">Vynkor Orb %1$s готов к установке</string>
+    <string name="update_banner_available_fmt">Вышел Vynkor Orb %1$s · %2$s</string>
+    <string name="update_banner_body">Приложение закроется на время обновления. Чаты и настройки останутся.</string>
+    <string name="update_install">Установить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_allow_title">Разрешите Vynkor Orb ставить обновления</string>
+    <string name="update_allow_body">Android спрашивает об этом один раз. Включите переключатель, вернитесь и снова нажмите «Установить».</string>
+    <string name="update_allow_open">Открыть настройки</string>
+    <string name="update_channel">Обновления приложения</string>
+    <string name="update_done_fmt">Vynkor Orb обновлён до %1$s</string>
+    <string name="update_done_body">Нажмите, чтобы открыть и снова подключиться к компьютеру.</string>
 </resources>

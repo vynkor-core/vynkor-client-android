@@ -63,6 +63,14 @@
                 <include
                     android:id="@+id/rowSttSetup"
                     layout="@layout/item_settings_row" />
+
+                <include
+                    android:id="@+id/modelDivider"
+                    layout="@layout/settings_divider" />
+
+                <include
+                    android:id="@+id/rowSttModel"
+                    layout="@layout/item_settings_row" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

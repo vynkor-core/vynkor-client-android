@@ -469,7 +469,7 @@
     <string name="voice_custom_long">Own server (OpenAI-compatible)</string>
     <string name="voice_no_russian_fmt">%1$s (no Russian)</string>
     <string name="voice_stt_phone_hint">Works offline, audio never leaves the phone. Recognizes Russian.</string>
-    <string name="voice_stt_provider_hint">After you stop speaking, the recording goes from the phone straight to the provider (%1$s) and is billed to your key. If it does not answer, the phone recognizes the speech itself.</string>
+    <string name="voice_stt_provider_hint">After you stop speaking, the recording goes from the phone straight to the provider (%1$s) and is billed to your key. If it does not answer, the speech model on the phone takes over when it is downloaded.</string>
     <string name="voice_tts_phone_hint">The voice from Android settings, free of charge.</string>
     <string name="voice_tts_provider_hint">The text of a reply goes to the provider (%1$s) and is billed to your key. The voice is AI-generated.</string>
     <string name="voice_tts_no_russian_hint">%1$s does not list Russian among its voices, so the phone reads Russian replies. Other text goes to the service and is billed to your key. The voice is AI-generated.</string>
@@ -596,4 +596,48 @@
     <string name="account_server_stopped">Stopped. Start it on the site</string>
     <string name="account_server_running">Running. Connect this phone through the site</string>
     <string name="setup_account_button">Sign in and talk without a computer</string>
+
+    <!-- Downloads: speech model and updates -->
+    <string name="download">Download</string>
+    <string name="not_now">Not now</string>
+    <string name="download_hide">Hide</string>
+    <string name="download_progress_fmt">%1$s of %2$s</string>
+    <string name="download_failed">The connection was lost. What has arrived is kept, so the download will continue from there.</string>
+    <string name="download_no_space">There is not enough free space on the phone.</string>
+    <string name="speech_model_title">Download speech recognition?</string>
+    <string name="speech_model_body">To turn your voice into text on the phone itself, the app needs a speech model: %1$s, once. It understands Russian, works offline, and the audio never leaves the phone. For other languages choose a provider.</string>
+    <string name="speech_model_provider">Choose a provider</string>
+    <string name="speech_model_downloading">Downloading speech recognition</string>
+    <string name="speech_model_failed">Could not download speech recognition</string>
+    <string name="speech_model_row">Speech model</string>
+    <string name="speech_model_missing_fmt">Not downloaded · %1$s</string>
+    <string name="speech_model_ready_fmt">On the phone · %1$s</string>
+    <string name="speech_model_delete_title">Delete the speech model?</string>
+    <string name="speech_model_delete_body">Frees %1$s. The app will offer to download it again when you dictate.</string>
+    <string name="speech_model_delete">Delete</string>
+    <string name="update_row">Updates</string>
+    <string name="update_auto">Download updates automatically</string>
+    <string name="update_auto_hint">On Wi-Fi. Installs when you tap.</string>
+    <string name="update_check">Check for a new version</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version</string>
+    <string name="update_available_fmt">Version %1$s · %2$s. Tap to download</string>
+    <string name="update_downloading_fmt">Downloading %1$s: %2$s of %3$s</string>
+    <string name="update_ready_fmt">Version %1$s is ready. Tap to install</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed_network">Could not reach the server. Tap to try again</string>
+    <string name="update_failed_space">Not enough free space. Tap to try again</string>
+    <string name="update_failed_file">The file did not pass the check and was deleted. Tap to try again</string>
+    <string name="update_failed_install">Android did not install the update. Tap to try again</string>
+    <string name="update_banner_ready_fmt">Vynkor Orb %1$s is ready</string>
+    <string name="update_banner_available_fmt">Vynkor Orb %1$s is out · %2$s</string>
+    <string name="update_banner_body">The app will close to update. Chats and settings stay.</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_allow_title">Allow Vynkor Orb to install updates</string>
+    <string name="update_allow_body">Android asks for this once. Turn the switch on, come back and tap Install again.</string>
+    <string name="update_allow_open">Open settings</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_done_fmt">Vynkor Orb updated to %1$s</string>
+    <string name="update_done_body">Tap to open it and reconnect to your computer.</string>
 </resources>

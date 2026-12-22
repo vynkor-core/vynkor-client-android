@@ -80,6 +80,20 @@ can never be updated: keep a copy off the machine.
 Without the variables the build falls back to the debug key; such a build and a
 published one cannot update each other.
 
+Installed apps update themselves: twice a day while in use they read
+`android/latest.json`, download the APK for their processor on an unmetered
+network, check its SHA-256, version and certificate, and install it when the
+user taps Install. **Settings → About** has the manual check and the switch.
+A higher `versionCode` is what makes a release an update.
+
+The on-device speech model (73 MB) is not in the APK. The app downloads it on
+the first dictation; `scripts/publish-stt-model.sh` uploads it, and
+`SpeechModel.kt` holds the sizes and checksums it accepts.
+
+To try updates on an emulator, build two debug APKs with
+`-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
+`-PtestVersionCode=N`, and serve the newer one with a manifest.
+
 Run the release build on a phone before shipping it: R8 has broken what debug
 builds never showed (the JNA bridge needs the rules in `app/proguard-rules.pro`).
 
