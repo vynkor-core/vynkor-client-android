@@ -15,7 +15,7 @@ import kotlin.math.abs
 /**
  * Process-wide, lazy on-device speech-to-text engine backed by sherpa-onnx.
  *
- * The bundled `zipformer-ru-int8` model is **offline-only** — its metadata
+ * The `zipformer-ru-int8` model ([SpeechModel]) is **offline-only** — its metadata
  * lacks the streaming `encoder_dims`, so `OnlineRecognizer` rejects it. "Live"
  * dictation is therefore emulated: audio lands in an [SttSession] `pending`
  * buffer and [partial] re-decodes only that bounded tail (R-11), prepending
@@ -34,7 +34,7 @@ import kotlin.math.abs
  */
 class SttEngine private constructor(context: Context) {
 
-    private val assets = context.assets
+    private val app = context.applicationContext
     private val loader: ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "stt-model-loader")
     }
@@ -70,6 +70,12 @@ class SttEngine private constructor(context: Context) {
             }
         }
         if (start) loader.execute { loadModel() }
+    }
+
+    /** Lets go of the model before its files are deleted; a decode in flight finishes first. */
+    fun unload() {
+        // not released by hand: the finalizer frees it once no decode holds it
+        recognizer = null
     }
 
     /** Opens a new dictation session. Null when the model is not loaded. */
@@ -160,21 +166,23 @@ class SttEngine private constructor(context: Context) {
     private fun loadModel() {
         var callbacks: List<() -> Unit> = emptyList()
         try {
+            // the native loader aborts the process on a missing file
+            check(SpeechModel.installed(app)) { "speech model is not downloaded" }
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = FEATURE_DIM),
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
-                        encoder = "stt/encoder.onnx",
-                        decoder = "stt/decoder.onnx",
-                        joiner = "stt/joiner.onnx",
+                        encoder = SpeechModel.file(app, SpeechModel.ENCODER).path,
+                        decoder = SpeechModel.file(app, SpeechModel.DECODER).path,
+                        joiner = SpeechModel.file(app, SpeechModel.JOINER).path,
                     ),
-                    tokens = "stt/tokens.txt",
+                    tokens = SpeechModel.file(app, SpeechModel.TOKENS).path,
                     numThreads = NUM_THREADS,
                     provider = "cpu",
                 ),
                 decodingMethod = "greedy_search",
             )
-            recognizer = OfflineRecognizer(assetManager = assets, config = config)
+            recognizer = OfflineRecognizer(assetManager = null, config = config)
             Log.i(TAG, "offline recognizer loaded")
         } catch (e: Exception) {
             Log.e(TAG, "failed to load STT model", e)

@@ -16,6 +16,7 @@ internal fun AppCompatActivity.dictationSource(onChunk: (FloatArray) -> Unit = {
 
         override suspend fun prepare(): Boolean {
             val account = VoiceStore.sttAccount(activity)
+            if (account == null && !activity.ensureSpeechModel()) throw DictationDeclined()
             active = if (account == null) device else ProviderDictationSource(
                 account,
                 SttEngine.get(activity),

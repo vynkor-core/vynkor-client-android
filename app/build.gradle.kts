@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.legacy.kapt)
 }
 
+// where the app looks for its updates; only tests point it elsewhere
+val updateUrl = providers.gradleProperty("updateUrl").orNull
+
 android {
     namespace = "dev.vynkor.agent"
     // Android 17 (API 37): local-network permission, background-audio
@@ -19,8 +22,8 @@ android {
         applicationId = "win.vynkor.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (findProperty("testVersionCode") as String?)?.toInt() ?: 2
+        versionName = "0.1.1"
     }
 
     // R-26: per-ABI APKs (~1/3 the download); a universal APK is still built
@@ -37,6 +40,11 @@ android {
     signingConfigs {
         create("release") {
             // Credentials arrive from the environment/CI — never committed.
+            // AGP signs with v2 alone at minSdk 26; vendor installers and file
+            // scanners may still look for v1, and v3 allows changing the key later
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             val ksPath = System.getenv("VYNKOR_RELEASE_STORE") ?: ""
             if (ksPath.isNotBlank()) {
                 storeFile = file(ksPath)
@@ -58,6 +66,11 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "UPDATE_URL", "\"${updateUrl ?: "https://dl.vynkor.win/android/latest.json"}\"")
+        }
+        debug {
+            // a release cannot replace a debug build: another key; -PupdateUrl= to test updates
+            buildConfigField("String", "UPDATE_URL", "\"${updateUrl.orEmpty()}\"")
         }
     }
 
@@ -79,12 +92,6 @@ android {
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
         }
-    }
-
-    androidResources {
-        // Keep .onnx model files uncompressed so sherpa-onnx can read them
-        // straight from the asset manager.
-        noCompress += "onnx"
     }
 
     sourceSets {
@@ -160,7 +167,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     // QR pairing: scan the host's `vynkor://pair` QR to fill a profile.
     implementation(libs.zxing.android.embedded)
-    // On-device speech-to-text (local models in app/src/main/assets/stt/).
+    // On-device speech-to-text (the model is downloaded by the app: SpeechModel.kt).
     implementation(files("libs/sherpa-onnx-1.13.5.aar"))
 
     // R-30: JVM unit tests. Robolectric fakes the Android framework so

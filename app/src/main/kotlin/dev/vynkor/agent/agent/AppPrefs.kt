@@ -61,6 +61,15 @@ object AppPrefs {
         prefs(context).edit().putString(KEY_NOTIF_MODE, value).apply()
     }
 
+    private const val KEY_AUTO_UPDATE = "auto_update"
+
+    /** Look for new versions and download them on an unmetered network. */
+    fun autoUpdate(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_UPDATE, true)
+
+    fun setAutoUpdate(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_UPDATE, value).apply()
+    }
+
     private const val KEY_CONV_MODE = "conversation_mode"
     private const val KEY_PROJECTS_EXPANDED = "drawer_projects_expanded"
 

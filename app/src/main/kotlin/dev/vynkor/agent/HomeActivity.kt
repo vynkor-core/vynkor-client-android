@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.text.format.Formatter
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
@@ -110,6 +111,14 @@ class HomeActivity : AppCompatActivity() {
                 }
             }
         }
+        binding.updateAction.setOnClickListener { onUpdateTap() }
+        binding.updateLater.setOnClickListener {
+            AppUpdates.postponed = offeredUpdate()?.versionCode ?: 0
+            renderUpdate()
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { AppUpdates.state.collect { renderUpdate() } }
+        }
         CloudChat.enroll(this)
         savedInstanceState?.getString(STATE_CHAT)?.let(talk::restore)
         if (savedInstanceState == null && !AppPrefs.wizardCompleted(this) && ProfileStore.list(this).isEmpty()) {
@@ -143,6 +152,7 @@ class HomeActivity : AppCompatActivity() {
         renderSuggestions()
         renderToday()
         renderRecent()
+        AppUpdates.onAppOpen(this)
         talk.onResume()
         if (profile != null && !profile.cloud && profile.id != autoConnectedProfile && AgentHolder.agent == null) {
             autoConnectedProfile = profile.id
@@ -188,6 +198,24 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
+    private fun offeredUpdate() = when (val state = AppUpdates.state.value) {
+        is AppUpdates.State.Ready -> state.release
+        is AppUpdates.State.Available -> state.release
+        else -> null
+    }
+
+    /** Never over a conversation: installing closes the app. */
+    private fun renderUpdate() {
+        val release = offeredUpdate()
+        binding.updateBanner.isVisible = release != null && !talk.open && release.versionCode != AppUpdates.postponed
+        if (release == null) return
+        val ready = AppUpdates.state.value is AppUpdates.State.Ready
+        binding.updateTitle.text =
+            if (ready) getString(R.string.update_banner_ready_fmt, release.versionName)
+            else getString(R.string.update_banner_available_fmt, release.versionName, Formatter.formatShortFileSize(this, release.apk.size))
+        binding.updateAction.setText(if (ready) R.string.update_install else R.string.download)
+    }
+
     // ------------------------------------------------------- conversation
 
     private fun onOrb() {
@@ -228,6 +256,7 @@ class HomeActivity : AppCompatActivity() {
             Stage.SPEAKING -> HomeVoiceButton.Mode.SPEAKING
         }
         binding.homeTitle.isVisible = !open
+        renderUpdate()
         binding.homeSuggestions.isVisible = !open && ProfileStore.active(this) != null
         binding.homeTodaySection.isVisible = !open
         binding.talkPanel.isVisible = open

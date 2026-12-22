@@ -1,15 +1,21 @@
 package dev.vynkor.agent
 
 import android.os.Bundle
+import android.text.format.Formatter
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.AppPrefs
+import dev.vynkor.agent.agent.SpeechModel
 import dev.vynkor.agent.agent.VoiceAccount
 import dev.vynkor.agent.agent.VoiceProvider
 import dev.vynkor.agent.agent.VoiceStore
 import dev.vynkor.agent.databinding.ActivityVoiceSettingsBinding
+import kotlinx.coroutines.launch
 
 internal enum class VoiceRole { RECOGNIZE, SPEAK }
 
@@ -33,6 +39,10 @@ class VoiceSettingsActivity : AppCompatActivity() {
         binding.rowTtsSource.bind(R.drawable.ic_volume, R.string.voice_source_tts) { pickSource(VoiceRole.SPEAK) }
         binding.rowSttSetup.bind(R.drawable.ic_tune, R.string.voice_setup_stt) {
             VoiceStore.sttProvider(this)?.let { edit(it, VoiceRole.RECOGNIZE) }
+        }
+        binding.rowSttModel.bind(R.drawable.ic_file, R.string.speech_model_row) { onSpeechModel() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { SpeechModel.state.collect { showSpeechModel(it) } }
         }
         binding.rowTtsSetup.bind(R.drawable.ic_tune, R.string.voice_setup_tts) {
             VoiceStore.ttsProvider(this)?.let { edit(it, VoiceRole.SPEAK) }
@@ -75,6 +85,37 @@ class VoiceSettingsActivity : AppCompatActivity() {
             !tts.speaksRussian -> getString(R.string.voice_tts_no_russian_hint, voiceProviderName(tts))
             else -> getString(R.string.voice_tts_provider_hint, voiceProviderName(tts))
         }
+    }
+
+    private fun showSpeechModel(state: SpeechModel.State) {
+        val total = Formatter.formatShortFileSize(this, SpeechModel.totalBytes)
+        binding.rowSttModel.subtitle(
+            when {
+                state is SpeechModel.State.Downloading ->
+                    getString(R.string.download_progress_fmt, Formatter.formatShortFileSize(this, state.done), total)
+                SpeechModel.installed(this) -> getString(R.string.speech_model_ready_fmt, total)
+                else -> getString(R.string.speech_model_missing_fmt, total)
+            },
+        )
+    }
+
+    private fun onSpeechModel() {
+        if (!SpeechModel.installed(this)) {
+            lifecycleScope.launch {
+                ensureSpeechModel()
+                showSpeechModel(SpeechModel.state.value)
+            }
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.speech_model_delete_title)
+            .setMessage(getString(R.string.speech_model_delete_body, Formatter.formatShortFileSize(this, SpeechModel.totalBytes)))
+            .setPositiveButton(R.string.speech_model_delete) { _, _ ->
+                SpeechModel.delete(this)
+                showSpeechModel(SpeechModel.state.value)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun showSetup(provider: VoiceProvider?, role: VoiceRole) {

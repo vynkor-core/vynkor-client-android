@@ -1,5 +1,9 @@
 # D-14 Follow-up — chat UX + on-device STT
 
+> Since 0.1.1 the model is no longer bundled: the app downloads it on the first
+> dictation and loads it from its own files (`SpeechModel.kt`). The parts about
+> `assets/stt/` below are history.
+
 > **Update 2026-08-24 (R-01/R-11):** локальная диктовка декодирует
 > ограниченное окно (префикс + хвост 15 c, лимит сессии 5 мин), а mic→host
 > стримится только внутри явной сессии — long-press кнопки микрофона в чате.

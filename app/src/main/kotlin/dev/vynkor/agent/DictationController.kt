@@ -11,7 +11,11 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
+/** The user was asked for something recording needs and said no: nothing to report. */
+internal class DictationDeclined : Exception()
+
 internal interface DictationSource {
+    /** False when recording cannot start; throws [DictationDeclined] when the user chose not to. */
     suspend fun prepare(): Boolean
     fun open(onFailure: () -> Unit): DictationRecording?
 }
@@ -57,7 +61,12 @@ internal class DictationController(
         val currentGeneration = ++generation
         changePhase(Phase.PREPARING)
         prepareJob = scope.launch {
-            val ready = source.prepare()
+            val ready = try {
+                source.prepare()
+            } catch (_: DictationDeclined) {
+                if (currentGeneration == generation) changePhase(Phase.IDLE)
+                return@launch
+            }
             if (currentGeneration != generation) return@launch
             if (!ready) {
                 changePhase(Phase.IDLE)
