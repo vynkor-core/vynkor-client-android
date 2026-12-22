@@ -135,6 +135,18 @@
             android:exported="false" />
 
         <activity
+            android:name=".VoiceSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".VoiceProviderActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ServiceActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AboutActivity"
             android:exported="false" />
 
@@ -169,7 +181,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- One-tap agent toggle from the quick settings panel (IDEAS #1). -->
+        <!-- One-tap agent toggle from the quick settings panel. -->
         <service
             android:name=".AgentTileService"
             android:exported="true"
@@ -181,7 +193,7 @@
             </intent-filter>
         </service>
 
-        <!-- Home-screen status widget (IDEAS #17): state + start/stop. -->
+        <!-- Home-screen status widget: state + start/stop. -->
         <!-- Allow/Deny answers from the approval notification; our own
              PendingIntents only, hence not exported. -->
         <receiver
@@ -190,13 +202,50 @@
 
         <receiver
             android:name=".AgentStatusWidget"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_status_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/agent_status_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".VoiceWidget"
+            android:exported="false"
+            android:label="@string/widget_voice_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_voice_info" />
+        </receiver>
+
+        <receiver
+            android:name=".AskWidget"
+            android:exported="false"
+            android:label="@string/widget_ask_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ask_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PanelWidget"
+            android:exported="false"
+            android:label="@string/widget_panel_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_panel_info" />
         </receiver>
 
         <!-- Persists the per-app locale chosen in Settings on API < 33. -->

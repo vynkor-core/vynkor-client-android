@@ -4,17 +4,14 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -23,19 +20,19 @@ import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.agent.ChatBackup
 import dev.vynkor.agent.agent.ChatStore
+import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
 import dev.vynkor.agent.agent.SecurityStore
+import dev.vynkor.agent.agent.VoiceStore
 import dev.vynkor.agent.databinding.ActivityMainBinding
-import dev.vynkor.agent.databinding.ItemSettingsRowBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings hub (ui-reference style): connection card on top, grouped rows
- * below — Hosts / Security / About. Hosts management and Security live on
- * their own screens.
+ * Settings hub: the connection card on top, then what the user looks for, by
+ * topic. Troubleshooting lives on [ServiceActivity], a long press on About.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -43,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     private val connection = HostConnectionStarter(this)
 
     /**
-     * First launch with no host profile → onboarding wizard (IDEAS #6).
+     * First launch with no host profile → onboarding wizard.
      * Skipped permanently once a profile exists or the user opted out.
      */
     private fun maybeLaunchWizard() {
@@ -70,49 +67,36 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         bindPrimaryNavigation(binding.root, binding.primaryNavigation.root, R.id.home_settings)
 
-        bindRow(binding.rowCloud, R.drawable.ic_brand_mark, R.string.cloud_title).setOnClickListener { cloud.open() }
-        bindRow(binding.rowHosts, R.drawable.ic_hosts, R.string.hosts_title)
-            .setOnClickListener { startActivity(Intent(this, HostsActivity::class.java)) }
-
-        bindRow(binding.rowNotifications, R.drawable.ic_notifications, R.string.notifications_title)
-            .setOnClickListener { startActivity(Intent(this, NotificationFilterActivity::class.java)) }
-
-        bindRow(binding.rowCaps, R.drawable.ic_apps, R.string.caps_permissions_title)
-            .setOnClickListener { startActivity(Intent(this, CapPermissionsActivity::class.java)) }
-
-        bindRow(binding.rowAppearance, R.drawable.ic_palette, R.string.appearance_title)
-            .setOnClickListener { showAppearanceDialog() }
-
-        bindRow(binding.rowLanguage, R.drawable.ic_language, R.string.language_title)
-            .setOnClickListener { showLanguageDialog() }
-        binding.rowLanguage.rowSubtitle.text = languageSubtitle()
-
-        bindRow(binding.rowNotifLook, R.drawable.ic_notif_style, R.string.notif_look_title)
-            .setOnClickListener { showNotificationModeDialog() }
-        binding.rowNotifLook.rowSubtitle.text = notifModeSubtitle()
-
-        bindRow(binding.rowChat, R.drawable.ic_tune, R.string.chat_behavior_title)
-            .setOnClickListener { startActivity(Intent(this, ChatSettingsActivity::class.java)) }
-
-        bindRow(binding.rowSecurity, R.drawable.ic_lock, R.string.security_title)
-            .setOnClickListener { startActivity(Intent(this, SecurityActivity::class.java)) }
-
-        bindRow(binding.rowData, R.drawable.ic_data, R.string.data_title)
-            .setOnClickListener { showDataDialog() }
-
-        bindRow(binding.rowAbout, R.drawable.ic_info, R.string.about_row)
-            .setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
-
-        bindRow(binding.rowDiagnostics, R.drawable.ic_diag, R.string.diagnostics_title)
-            .setOnClickListener { showDiagnosticsDialog() }
+        fun open(screen: Class<*>) = startActivity(Intent(this, screen))
+        binding.rowHosts.bind(R.drawable.ic_hosts, R.string.hosts_title) { open(HostsActivity::class.java) }
+        binding.rowCaps.bind(R.drawable.ic_apps, R.string.caps_permissions_title) {
+            open(CapPermissionsActivity::class.java)
+        }
+        binding.rowNotifications.bind(R.drawable.ic_notifications, R.string.notifications_title) {
+            open(NotificationFilterActivity::class.java)
+        }
+        binding.rowCloud.bind(R.drawable.ic_brand_mark, R.string.cloud_title) { cloud.open() }
+        binding.rowChat.bind(R.drawable.ic_chat, R.string.chat_behavior_title) { open(ChatSettingsActivity::class.java) }
+        binding.rowVoice.bind(R.drawable.ic_mic, R.string.voice_title) { open(VoiceSettingsActivity::class.java) }
+        binding.rowAppearance.bind(R.drawable.ic_palette, R.string.appearance_title) { showAppearanceDialog() }
+        binding.rowLanguage.bind(R.drawable.ic_language, R.string.language_title) { showLanguageDialog() }
+        binding.rowSecurity.bind(R.drawable.ic_lock, R.string.security_title) { open(SecurityActivity::class.java) }
+        binding.rowData.bind(R.drawable.ic_data, R.string.data_title) { showDataDialog() }
+        binding.rowAbout.bind(R.drawable.ic_info, R.string.about_row) { open(AboutActivity::class.java) }
+            .setOnLongClickListener {
+                // service tools stay out of the list; support can point here
+                open(ServiceActivity::class.java)
+                true
+            }
 
         binding.connect.setOnClickListener {
-            if (AgentHolder.agent != null) {
-                AgentService.stop(this)
-            } else {
-                connection.start()
+            when (AgentHolder.hostStatus.value) {
+                is HostStatus.Connected -> AgentService.stop(this)
+                is HostStatus.Unreachable, HostStatus.Reconnecting -> connection.start(retry = true)
+                else -> if (ProfileStore.active(this) == null) open(HostsActivity::class.java) else connection.start()
             }
         }
+        binding.stopTrying.setOnClickListener { AgentService.stop(this) }
 
         lifecycleScope.launch {
             AgentHolder.hostStatus.collect { st ->
@@ -133,16 +117,7 @@ class MainActivity : AppCompatActivity() {
                 binding.statusText.text =
                     if (st is HostStatus.Unreachable) getString(textRes, st.reason)
                     else getString(textRes)
-                // Honest button: while the agent is dialing (Connecting/
-                // Reconnecting/Unreachable) the same tap means STOP retrying,
-                // not "connect" — the old label hid that.
-                binding.connect.setText(
-                    when (st) {
-                        is HostStatus.Connected -> R.string.disconnect_button
-                        is HostStatus.Idle -> R.string.connect_button
-                        else -> R.string.stop_button
-                    }
-                )
+                renderConnectButton(st)
             }
         }
     }
@@ -150,6 +125,39 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         applyBiometricGate()
+    }
+
+    /** The button does what the user wants next; giving up is the quiet link under it. */
+    private fun renderConnectButton(status: HostStatus) {
+        val waiting = status is HostStatus.Unreachable || status is HostStatus.Reconnecting
+        binding.connect.setText(
+            when {
+                ProfileStore.active(this) == null -> R.string.home_pair_host
+                status is HostStatus.Connected -> R.string.disconnect_button
+                status is HostStatus.Connecting -> R.string.status_connecting
+                waiting -> R.string.retry
+                else -> R.string.connect_button
+            },
+        )
+        binding.connect.isEnabled = status !is HostStatus.Connecting
+        binding.stopTrying.isVisible = waiting || status is HostStatus.Connecting
+        val connected = status is HostStatus.Connected
+        fun color(attr: Int) = android.content.res.ColorStateList.valueOf(
+            com.google.android.material.color.MaterialColors.getColor(binding.connect, attr),
+        )
+        // connected is the normal state, so its button steps back
+        binding.connect.backgroundTintList = when {
+            connected -> color(com.google.android.material.R.attr.colorSecondaryContainer)
+            !binding.connect.isEnabled -> color(com.google.android.material.R.attr.colorSurfaceContainerHigh)
+            else -> color(androidx.appcompat.R.attr.colorPrimary)
+        }
+        binding.connect.setTextColor(
+            when {
+                connected -> color(com.google.android.material.R.attr.colorOnSecondaryContainer)
+                !binding.connect.isEnabled -> color(com.google.android.material.R.attr.colorOnSurfaceVariant)
+                else -> color(com.google.android.material.R.attr.colorOnPrimary)
+            },
+        )
     }
 
     private val cloud by lazy { CloudAccount(this) { refresh() } }
@@ -163,23 +171,18 @@ class MainActivity : AppCompatActivity() {
         val active = ProfileStore.active(this)
         binding.activeName.text =
             active?.name?.ifBlank { getString(R.string.unnamed_profile) } ?: getString(R.string.no_profile)
-        binding.activeHost.text = active?.let {
-            if (it.hostUrl.startsWith("wss://relay.vynkor.win/r/")) {
-                if (it.certPem.isNotBlank()) getString(R.string.private_relay) else "relay.vynkor.win"
-            } else it.hostUrl
-        }.orEmpty()
-        binding.rowCloud.rowSubtitle.text = cloud.subtitle()
-        binding.rowHosts.rowSubtitle.text = getString(R.string.hosts_count_fmt, ProfileStore.list(this).size)
-        binding.rowNotifications.rowSubtitle.text = notificationSubtitle()
-        binding.rowCaps.rowSubtitle.text = capsSubtitle()
-        binding.rowAppearance.rowSubtitle.text = themeSubtitle()
-        binding.rowChat.rowSubtitle.text = chatBehaviorSubtitle()
-        binding.rowSecurity.rowSubtitle.text = securitySubtitle()
-        listOf(binding.rowCloud, binding.rowHosts, binding.rowNotifications, binding.rowCaps,
-            binding.rowAppearance, binding.rowLanguage, binding.rowChat, binding.rowSecurity,
-            binding.rowNotifLook).forEach { row ->
-            row.rowSubtitle.visibility = if (row.rowSubtitle.text.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
+        renderConnectButton(AgentHolder.hostStatus.value)
+        binding.rowCloud.subtitle(cloud.subtitle())
+        binding.rowHosts.subtitle(getString(R.string.hosts_count_fmt, ProfileStore.list(this).size))
+        binding.rowNotifications.subtitle(notificationSubtitle())
+        binding.rowCaps.subtitle(capsSubtitle())
+        binding.rowAppearance.subtitle(themeSubtitle())
+        binding.rowLanguage.subtitle(languageSubtitle())
+        binding.rowChat.subtitle(active?.let { chatSubtitle(it) })
+        binding.rowVoice.subtitle(voiceSubtitle())
+        binding.rowSecurity.subtitle(securitySubtitle())
+        binding.rowData.subtitle(getString(R.string.data_subtitle))
+        binding.rowAbout.subtitle(getString(R.string.about_version_fmt, BuildConfig.VERSION_NAME))
     }
 
     private fun notificationSubtitle(): String {
@@ -247,64 +250,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Read-only report; Share hands it to any app the user picks. */
-    private fun showDiagnosticsDialog() {
-        val report = Diagnostics.build(this)
-        val scroll = android.widget.ScrollView(this)
-        val text = android.widget.TextView(this).apply {
-            setTextIsSelectable(false)
-            typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 12f
-            setPadding(48, 24, 48, 12)
-            text = report
-        }
-        scroll.addView(text)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.diagnostics_title)
-            .setView(scroll)
-            .setPositiveButton(R.string.diagnostics_share) { _, _ ->
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, getString(R.string.diagnostics_title))
-                    putExtra(Intent.EXTRA_TEXT, report)
-                }
-                startActivity(Intent.createChooser(send, getString(R.string.diagnostics_share)))
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun notifModeSubtitle(): String = getString(
-        when (AppPrefs.notifMode(this)) {
-            AppPrefs.NOTIF_MINIMAL -> R.string.notif_mode_minimal
-            AppPrefs.NOTIF_HIDDEN -> R.string.notif_mode_hidden
-            else -> R.string.notif_mode_detailed
-        },
-    )
-
-    /** Detailed / minimal / hidden — applies to the running service at once. */
-    private fun showNotificationModeDialog() {
-        val modes = listOf(AppPrefs.NOTIF_DETAILED, AppPrefs.NOTIF_MINIMAL, AppPrefs.NOTIF_HIDDEN)
-        val labels = modes.map { getString(notifLabel(it)) }.toTypedArray()
-        val checked = modes.indexOf(AppPrefs.notifMode(this)).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.notif_look_title)
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                AppPrefs.setNotifMode(this, modes[which])
-                binding.rowNotifLook.rowSubtitle.text = notifModeSubtitle()
-                dev.vynkor.agent.agent.AgentService.refreshNotification(this)
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun notifLabel(mode: String): Int = when (mode) {
-        AppPrefs.NOTIF_MINIMAL -> R.string.notif_mode_minimal
-        AppPrefs.NOTIF_HIDDEN -> R.string.notif_mode_hidden
-        else -> R.string.notif_mode_detailed
-    }
-
     private fun themeSubtitle(): String = getString(
         when (AppPrefs.theme(this)) {
             AppPrefs.THEME_LIGHT -> R.string.theme_light
@@ -313,13 +258,16 @@ class MainActivity : AppCompatActivity() {
         },
     )
 
-    private fun chatBehaviorSubtitle(): String {
-        val enabled = buildList {
-            if (AppPrefs.typewriterEnabled(this@MainActivity)) add(getString(R.string.chat_behavior_typewriter_short))
-            if (AppPrefs.hapticsEnabled(this@MainActivity)) add(getString(R.string.chat_behavior_haptics_short))
-        }
-        return if (enabled.isEmpty()) getString(R.string.chat_behavior_all_off)
-        else enabled.joinToString(", ")
+    /** Where messages go; the model id says more than "typing, vibration" did. */
+    private fun chatSubtitle(profile: HostProfile): String? =
+        if (profile.usesAgent) getString(R.string.chat_target_agent) else profile.aiModel.ifBlank { null }
+
+    private fun voiceSubtitle(): String {
+        val stt = VoiceStore.sttProvider(this)
+        val tts = VoiceStore.ttsProvider(this)
+        if (stt == null && tts == null) return getString(R.string.voice_on_phone)
+        return listOf(stt, tts).map { it?.let { p -> voiceProviderName(p) } ?: getString(R.string.voice_on_phone) }
+            .distinct().joinToString(" · ")
     }
 
     // ---------------------------------------------------------------- data
@@ -498,20 +446,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun securitySubtitle(): String {
         val s = SecurityStore.get(this)
+        if (!s.enabled) return getString(R.string.security_subtitle_off)
         return getString(if (s.hasPin) R.string.security_subtitle_pin else R.string.security_subtitle_bio)
-    }
-
-
-    private fun bindRow(row: ItemSettingsRowBinding, iconRes: Int, titleRes: Int): View {
-        row.rowIcon.setImageResource(iconRes)
-        row.rowIcon.imageTintList = android.content.res.ColorStateList.valueOf(
-            com.google.android.material.color.MaterialColors.getColor(
-                row.root,
-                com.google.android.material.R.attr.colorOnSecondaryContainer,
-            ),
-        )
-        row.rowTitle.setText(titleRes)
-        return row.root
     }
 
     override fun onRequestPermissionsResult(

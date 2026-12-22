@@ -7,6 +7,7 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -14,6 +15,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 import dev.vynkor.agent.agent.AppPrefs
 import kotlin.math.roundToInt
+
+private fun accentColor(accent: String): Int? = when (accent) {
+    AppPrefs.ACCENT_VYNKOR -> R.color.primary
+    AppPrefs.ACCENT_BLUE -> R.color.acc_blue_primary
+    AppPrefs.ACCENT_GREEN -> R.color.acc_green_primary
+    AppPrefs.ACCENT_PURPLE -> R.color.acc_purple_primary
+    AppPrefs.ACCENT_ORANGE -> R.color.acc_orange_primary
+    AppPrefs.ACCENT_ROSE -> R.color.acc_rose_primary
+    else -> null
+}
 
 internal fun AppCompatActivity.showAppearanceDialog() {
     fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
@@ -75,6 +86,13 @@ internal fun AppCompatActivity.showAppearanceDialog() {
                 id = View.generateViewId()
                 setText(label)
                 isCheckable = true
+                // the wallpaper accent has no single colour to show
+                accentColor(value)?.let {
+                    setChipIconResource(R.drawable.widget_dot)
+                    chipIconTint = ContextCompat.getColorStateList(context, it)
+                    chipIconSize = dp(16).toFloat()
+                    isChipIconVisible = true
+                }
                 setOnClickListener {
                     if (AppPrefs.accent(this@showAppearanceDialog) != value) {
                         AppPrefs.setAccent(this@showAppearanceDialog, value)

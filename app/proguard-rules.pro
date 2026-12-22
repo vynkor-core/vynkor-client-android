@@ -6,6 +6,15 @@
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.Callback { *; }
 -keepclassmembers class * extends com.sun.jna.** { public *; }
+# JNA reads @Structure.FieldOrder and the fields themselves by reflection;
+# without this the app dies on the first Rust call ("does not provide enough
+# names"). Annotations survive only on classes that are kept.
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,InnerClasses,EnclosingMethod,Signature
+-keep class * extends com.sun.jna.Structure { *; }
+-keep class * extends com.sun.jna.PointerType { *; }
+-keep interface * extends com.sun.jna.Library { *; }
+-keep class dev.vynkor.agent.Uniffi** { *; }
+-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
 -dontwarn com.sun.jna.**
 
 # UniFFI-generated bindings (dev.vynkor.agent.*): uniffi's Kotlin runtime

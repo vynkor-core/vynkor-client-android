@@ -7,7 +7,7 @@ import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.AgentService
 
 /**
- * One-tap agent toggle from the quick settings panel (IDEAS #1). Starting
+ * One-tap agent toggle from the quick settings panel. Starting
  * from here skips permission prompts on purpose: providers re-check grants
  * per call (R-10), so a partially-permitted start degrades gracefully and
  * missing capabilities are visible on the permissions screen.

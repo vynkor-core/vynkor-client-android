@@ -18,11 +18,15 @@ internal interface DictationSource {
 
 internal interface DictationRecording {
     fun stopCapture()
-    fun partial(): String
-    fun finish(): String
+
+    /** Text so far; null when this source only recognizes finished recordings. */
+    fun partial(): String?
+
+    /** Final text; null when recognition failed and the source already told the user. */
+    fun finish(): String?
 }
 
-/** Owns one local dictation and its edit session. Commands and editor callbacks run on the UI scope. */
+/** Owns one dictation and its edit session. Commands and editor callbacks run on the UI scope. */
 internal class DictationController(
     private val scope: CoroutineScope,
     private val source: DictationSource,
@@ -103,10 +107,10 @@ internal class DictationController(
             partial?.join()
             val transcript = withContext(decoder) { capture.finish() }
             if (generation != currentGeneration) return@launch
-            val applied = applyTranscript(transcript)
+            val applied = transcript != null && applyTranscript(transcript)
             draft = null
             changePhase(if (applied) Phase.READY else Phase.IDLE)
-            if (transcript.isBlank()) onIssue(Issue.NO_SPEECH)
+            if (transcript?.isBlank() == true) onIssue(Issue.NO_SPEECH)
         }
     }
 
@@ -139,7 +143,7 @@ internal class DictationController(
                     onIssue(Issue.SESSION_LIMIT)
                     break
                 }
-                applyTranscript(withContext(decoder) { capture.partial() })
+                withContext(decoder) { capture.partial() }?.let { applyTranscript(it) }
             }
         }
     }

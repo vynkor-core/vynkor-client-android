@@ -78,6 +78,7 @@ class HomeActivity : AppCompatActivity() {
             return
         }
         val profile = ProfileStore.active(this)
+        binding.homeTitle.text = greeting()
         renderHost(AgentHolder.hostStatus.value)
         if (profile != null && profile.id != autoConnectedProfile && AgentHolder.agent == null) {
             autoConnectedProfile = profile.id

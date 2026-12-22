@@ -32,7 +32,7 @@ import dev.vynkor.agent.databinding.ItemWizardPermBinding
 import kotlinx.coroutines.launch
 
 /**
- * First-launch wizard (IDEAS #6): welcome → pair via QR or manual form →
+ * First-launch wizard: welcome → pair via QR or manual form →
  * progressive permissions with explanations → live first connection.
  * Auto-shown by MainActivity while no host profile exists and the wizard
  * was not completed or skipped; every step says what stays optional.

@@ -46,18 +46,10 @@
                         android:text="@string/no_profile"
                         android:textAppearance="?attr/textAppearanceTitleLarge" />
 
-                    <TextView
-                        android:id="@+id/activeHost"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -66,8 +58,6 @@
                             android:id="@+id/statusDot"
                             android:layout_width="10dp"
                             android:layout_height="10dp"
-                            android:layout_marginStart="4dp"
-                            android:layout_marginEnd="4dp"
                             android:background="@drawable/widget_dot" />
 
                         <TextView
@@ -76,7 +66,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/status_disconnected"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -86,21 +77,23 @@
                         android:layout_marginTop="14dp"
                         android:text="@string/connect_button" />
 
+                    <!-- Only while the app keeps dialing a computer that does not answer. -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/stopTrying"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/connection_stop_trying"
+                        android:visibility="gone" />
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Rows grouped by topic (ui-reference: sectioned settings), not one
-                 11-row card. -->
             <TextView
+                style="@style/VynkorSettingsSection"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="8dp"
-                android:accessibilityHeading="true"
-                android:text="@string/settings_section_connection"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorPrimary" />
+                android:text="@string/settings_section_computer" />
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/VynkorSectionCard"
@@ -113,55 +106,62 @@
                     android:orientation="vertical">
 
                     <include
-                        android:id="@+id/rowCloud"
-                        layout="@layout/item_settings_row" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
-
-                    <include
                         android:id="@+id/rowHosts"
                         layout="@layout/item_settings_row" />
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
+                    <include layout="@layout/settings_divider" />
 
                     <include
                         android:id="@+id/rowCaps"
                         layout="@layout/item_settings_row" />
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
+                    <include layout="@layout/settings_divider" />
 
                     <include
                         android:id="@+id/rowNotifications"
                         layout="@layout/item_settings_row" />
 
+                    <include layout="@layout/settings_divider" />
+
+                    <include
+                        android:id="@+id/rowCloud"
+                        layout="@layout/item_settings_row" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
+                style="@style/VynkorSettingsSection"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
-                android:accessibilityHeading="true"
-                android:text="@string/settings_section_personal"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorPrimary" />
+                android:text="@string/settings_section_chat" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/VynkorSectionCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <include
+                        android:id="@+id/rowChat"
+                        layout="@layout/item_settings_row" />
+
+                    <include layout="@layout/settings_divider" />
+
+                    <include
+                        android:id="@+id/rowVoice"
+                        layout="@layout/item_settings_row" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                style="@style/VynkorSettingsSection"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_app" />
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/VynkorSectionCard"
@@ -177,96 +177,31 @@
                         android:id="@+id/rowAppearance"
                         layout="@layout/item_settings_row" />
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
+                    <include layout="@layout/settings_divider" />
 
                     <include
                         android:id="@+id/rowLanguage"
                         layout="@layout/item_settings_row" />
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
-
-                    <include
-                        android:id="@+id/rowChat"
-                        layout="@layout/item_settings_row" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
-
-                    <include
-                        android:id="@+id/rowNotifLook"
-                        layout="@layout/item_settings_row" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
-                android:accessibilityHeading="true"
-                android:text="@string/settings_section_privacy"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorPrimary" />
-
-            <com.google.android.material.card.MaterialCardView
-                style="@style/VynkorSectionCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    <include layout="@layout/settings_divider" />
 
                     <include
                         android:id="@+id/rowSecurity"
                         layout="@layout/item_settings_row" />
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
+                    <include layout="@layout/settings_divider" />
 
                     <include
                         android:id="@+id/rowData"
                         layout="@layout/item_settings_row" />
-
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
-                android:accessibilityHeading="true"
-                android:text="@string/settings_section_other"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorPrimary" />
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/VynkorSectionCard"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -274,20 +209,8 @@
                     android:orientation="vertical">
 
                     <include
-                        android:id="@+id/rowDiagnostics"
-                        layout="@layout/item_settings_row" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="72dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="?attr/colorOutlineVariant" />
-
-                    <include
                         android:id="@+id/rowAbout"
                         layout="@layout/item_settings_row" />
-
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
