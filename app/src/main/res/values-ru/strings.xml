@@ -639,4 +639,11 @@
     <string name="update_channel">Обновления приложения</string>
     <string name="update_done_fmt">Vynkor Orb обновлён до %1$s</string>
     <string name="update_done_body">Нажмите, чтобы открыть и снова подключиться к компьютеру.</string>
+    <string name="host_notices_channel">Уведомления с компьютера</string>
+    <plurals name="host_notices_earlier">
+        <item quantity="one">Ещё %d уведомление осталось на компьютере</item>
+        <item quantity="few">Ещё %d уведомления осталось на компьютере</item>
+        <item quantity="many">Ещё %d уведомлений осталось на компьютере</item>
+        <item quantity="other">Ещё %d уведомления осталось на компьютере</item>
+    </plurals>
 </resources>
