@@ -8,8 +8,10 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HostNoticesTest {
     private fun reply(more: Int, vararg notes: Pair<String, String>) = JSONObject()
         .put("cursor", "9-9").put("more", more)
