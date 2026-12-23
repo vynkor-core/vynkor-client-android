@@ -22,8 +22,8 @@ android {
         applicationId = "win.vynkor.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = (findProperty("testVersionCode") as String?)?.toInt() ?: 2
-        versionName = "0.1.1"
+        versionCode = (findProperty("testVersionCode") as String?)?.toInt() ?: 3
+        versionName = "0.1.2"
     }
 
     // R-26: per-ABI APKs (~1/3 the download); a universal APK is still built

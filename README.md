@@ -16,7 +16,7 @@ more, each one only after you allow it.
 [universal APK](https://dl.vynkor.win/android/latest/vynkor-orb-universal.apk);
 [checksums](https://dl.vynkor.win/android/latest/SHA256SUMS). Android 8.0
 (API 26) or newer. Not on Google Play: allow your browser to install apps when
-Android asks. The app does not update itself yet.
+Android asks. Since 0.1.1 the app updates itself.
 
 The application id is `win.vynkor.app`. Kotlin code keeps the
 `dev.vynkor.agent` namespace: the UniFFI bindings and R8 rules are tied to it.
