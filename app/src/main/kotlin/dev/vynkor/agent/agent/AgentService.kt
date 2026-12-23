@@ -44,6 +44,7 @@ import java.util.concurrent.Executors
 class AgentService : Service() {
     private var agent: Agent? = null
     private var renewal: Job? = null
+    private var notices: Job? = null
 
     private fun scheduleRenewal(profileId: String) {
         renewal?.cancel()
@@ -219,6 +220,9 @@ class AgentService : Service() {
         AgentHolder.micSession = micSession
         a.start()
         scheduleRenewal(profile.id)
+        notices = CoroutineScope(Dispatchers.Main.immediate).launch {
+            HostNotices.follow(applicationContext, a, profile.id)
+        }
 
         batteryEvents = BatteryEventSource(this) { level, charging ->
             a.pushBatteryStatus(level, charging)
@@ -245,6 +249,8 @@ class AgentService : Service() {
     private fun stopAgent() {
         renewal?.cancel()
         renewal = null
+        notices?.cancel()
+        notices = null
         val stopping = agent
         // Captured now: startAgent() (RESTART) installs a fresh sink before
         // the cleanup below runs, and must not have it released.

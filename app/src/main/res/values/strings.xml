@@ -640,4 +640,9 @@
     <string name="update_channel">App updates</string>
     <string name="update_done_fmt">Vynkor Orb updated to %1$s</string>
     <string name="update_done_body">Tap to open it and reconnect to your computer.</string>
+    <string name="host_notices_channel">Notifications from your computer</string>
+    <plurals name="host_notices_earlier">
+        <item quantity="one">%d earlier notification is on the computer</item>
+        <item quantity="other">%d earlier notifications are on the computer</item>
+    </plurals>
 </resources>
