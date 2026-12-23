@@ -90,11 +90,17 @@ The on-device speech model (73 MB) is not in the APK. The app downloads it on
 the first dictation; `scripts/publish-stt-model.sh` uploads it, and
 `SpeechModel.kt` holds the sizes and checksums it accepts.
 
+0.1.2 is a [GitHub release](https://github.com/vynkor-core/vynkor-client-android/releases/tag/v0.1.2)
+only: the site and `latest.json` stay on 0.1.1 until the site is reworked, so
+installed apps are not offered it. To publish it later, take the APKs from that
+release and check them against its `SHA256SUMS`. A new build may differ, and then
+one version would exist with two sets of files.
+
 To try updates on an emulator, build two debug APKs with
 `-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
 `-PtestVersionCode=N`, and serve the newer one with a manifest.
 
-Lessons from 0.1.0 and 0.1.1:
+Lessons from the first releases:
 
 - Download the published APKs back, compare them with `SHA256SUMS`, and install
   the new version over the previous published one.
