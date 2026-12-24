@@ -55,7 +55,7 @@ Prereqs: Rust + Android targets, NDK, cargo-ndk, Android SDK (see
 cd rust && cargo test && cargo clippy --all-targets -- -D warnings
 
 # Android APK (builds the .so via cargo-ndk + generates UniFFI bindings)
-export ANDROID_HOME=$HOME/.android-sdk   # unset ANDROID_SDK_ROOT if it differs
+export ANDROID_HOME=$HOME/Android/Sdk   # unset ANDROID_SDK_ROOT if it differs
 ./gradlew :app:assembleDebug
 # → app/build/outputs/apk/debug/
 
@@ -89,12 +89,6 @@ A higher `versionCode` is what makes a release an update.
 The on-device speech model (73 MB) is not in the APK. The app downloads it on
 the first dictation; `scripts/publish-stt-model.sh` uploads it, and
 `SpeechModel.kt` holds the sizes and checksums it accepts.
-
-0.1.2 is a [GitHub release](https://github.com/vynkor-core/vynkor-client-android/releases/tag/v0.1.2)
-only: the site and `latest.json` stay on 0.1.1 until the site is reworked, so
-installed apps are not offered it. To publish it later, take the APKs from that
-release and check them against its `SHA256SUMS`. A new build may differ, and then
-one version would exist with two sets of files.
 
 To try updates on an emulator, build two debug APKs with
 `-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
