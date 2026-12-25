@@ -352,6 +352,27 @@ impl Agent {
         self.round_trip(&action_id, &target, payload, timeout_ms)
     }
 
+    /// Run one of this phone's own abilities (`flashlight`, `sms`, …) for the
+    /// chat on the phone itself: no host and no connection are needed. The
+    /// verb is `params.action`, as in a host call. Blocks — an SMS or a call
+    /// waits for the user's tap — so never call it from the main thread.
+    pub fn run_local(&self, cap: String, params_json: Vec<u8>) -> ActionReply {
+        let req = ActionRequest {
+            action: format!("local.{cap}"),
+            params_json,
+            ..Default::default()
+        };
+        let env = caps::handle_action_request(self, &cap, req);
+        let Some(envelope::Payload::ActionResponse(r)) = env.payload else {
+            unreachable!("handle_action_request always answers with ActionResponse");
+        };
+        ActionReply {
+            status: map_action_status(r.status),
+            data_json: r.data_json,
+            error: r.error,
+        }
+    }
+
     /// Run a read-only kernel command (`list_plugins`, `health_check`, …) and
     /// block for its ack. The host decides by this device's grants; without
     /// one the reply is `PermissionDenied`. Same threading rule as

@@ -7,15 +7,12 @@ import dev.vynkor.agent.agent.AiReply
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.ToolCall
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.IOException
 import java.net.URL
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import javax.net.ssl.HttpsURLConnection
 import kotlin.concurrent.thread
 
@@ -61,8 +58,8 @@ internal object CloudChat {
     /** Blocking: one streamed answer. A stopped or cut-off one returns what arrived. */
     fun ask(
         context: Context,
-        messages: List<Pair<String, String>>,
-        background: String?,
+        messages: List<JSONObject>,
+        tools: JSONArray,
         onDelta: (String) -> Unit,
         onCancelable: ((() -> Unit)) -> Unit,
     ): AiReply {
@@ -81,7 +78,7 @@ internal object CloudChat {
             conn.setRequestProperty("Authorization", "Bearer $token")
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Accept", "text/event-stream")
-            conn.outputStream.use { it.write(body(messages, background).toString().toByteArray()) }
+            conn.outputStream.use { it.write(body(messages, tools).toString().toByteArray()) }
             val code = conn.responseCode
             if (code != 200) {
                 val error = runCatching { conn.errorStream.bufferedReader().use { it.readText() } }.getOrDefault("")
@@ -92,7 +89,7 @@ internal object CloudChat {
                     text.append(it)
                     onDelta(it)
                 }
-            }.also { if (it.content.isBlank()) throw AiException(context.getString(R.string.cloud_chat_empty)) }
+            }.also { if (it.content.isBlank() && it.toolCalls.isEmpty()) throw AiException(context.getString(R.string.cloud_chat_empty)) }
         } catch (_: IOException) {
             if (text.isBlank()) throw AiException(context.getString(R.string.cloud_chat_offline))
             return AiReply("$text\n\n_${context.getString(R.string.cloud_chat_cut)}_", "cut", 0, 0)
@@ -101,28 +98,39 @@ internal object CloudChat {
         }
     }
 
-    internal fun body(messages: List<Pair<String, String>>, background: String?): JSONObject {
-        val list = JSONArray().put(message("system", listOfNotNull(preface(), background).joinToString("\n\n")))
-        messages.forEach { (role, content) -> list.put(message(role, content)) }
-        return JSONObject().put("model", MODEL).put("stream", true).put("messages", list)
+    internal fun body(messages: List<JSONObject>, tools: JSONArray): JSONObject =
+        JSONObject().put("model", MODEL).put("stream", true).put("messages", JSONArray(messages))
+            .also { if (tools.length() > 0) it.put("tools", tools) }
+
+    /** Without the limits the model promises to look into mail or files it cannot reach. */
+    internal fun system(phone: PhoneTools, background: String?): JSONObject {
+        val limits = "You have no access to the user's computer, files, mail or the internet. When a request needs " +
+            "them, say so and suggest connecting a computer with Vynkor in the app. Answers may be read aloud: " +
+            "keep them short unless asked for more."
+        return message("system", listOfNotNull(phone.prompt(), limits, background).joinToString("\n\n"))
     }
 
-    /** Without it the model promises to look into a calendar or files it cannot reach. */
-    private fun preface(): String {
-        val now = DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, Locale.ENGLISH).format(Date())
-        return "You are talking to the user in the Vynkor Orb phone app. Now: $now (${TimeZone.getDefault().id}). " +
-            "In this chat you have no tools and no access to the user's computer, phone, files, mail, calendar or " +
-            "the internet. When a request needs them, say so and suggest connecting a computer with Vynkor in the app. " +
-            "Answers may be read aloud: keep them short unless asked for more."
-    }
+    internal fun message(role: String, content: String): JSONObject =
+        JSONObject().put("role", role).put("content", content)
 
-    private fun message(role: String, content: String) = JSONObject().put("role", role).put("content", content)
+    /** The model's own turn with its tool calls, as the API wants it back. */
+    internal fun toolTurn(reply: AiReply): JSONObject {
+        val calls = JSONArray()
+        reply.toolCalls.forEach {
+            val function = JSONObject().put("name", it.name).put("arguments", it.arguments)
+            calls.put(JSONObject().put("id", it.id).put("type", "function").put("function", function))
+        }
+        return JSONObject().put("role", "assistant").put("content", reply.content.ifBlank { null } ?: JSONObject.NULL)
+            .put("tool_calls", calls)
+    }
 
     /** OpenAI-style SSE until `[DONE]` or the end of the stream. */
     internal fun read(reader: BufferedReader, onDelta: (String) -> Unit): AiReply {
         val text = StringBuilder()
         var reason = ""
         var usage: JSONObject? = null
+        // a call comes in pieces: the name first, then its arguments bit by bit
+        val calls = sortedMapOf<Int, Array<StringBuilder>>()
         while (true) {
             val line = reader.readLine() ?: break
             if (!line.startsWith("data:")) continue
@@ -139,10 +147,23 @@ internal object CloudChat {
                 text.append(piece)
                 onDelta(piece)
             }
+            val parts = delta.optJSONArray("tool_calls") ?: continue
+            for (i in 0 until parts.length()) {
+                val part = parts.optJSONObject(i) ?: continue
+                val call = calls.getOrPut(part.optInt("index", i)) { Array(3) { StringBuilder() } }
+                val function = part.optJSONObject("function")
+                fun fill(slot: Int, from: JSONObject?, key: String) {
+                    if (from != null && !from.isNull(key)) call[slot].append(from.optString(key))
+                }
+                if (call[0].isEmpty()) fill(0, part, "id")
+                if (call[1].isEmpty()) fill(1, function, "name")
+                fill(2, function, "arguments")
+            }
         }
         return AiReply(
             text.toString(), reason,
             usage?.optLong("prompt_tokens") ?: 0, usage?.optLong("completion_tokens") ?: 0,
+            calls.map { (index, c) -> ToolCall(c[0].toString().ifEmpty { "call_$index" }, c[1].toString(), c[2].toString()) },
         )
     }
 

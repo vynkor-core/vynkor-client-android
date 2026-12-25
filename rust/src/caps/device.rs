@@ -57,6 +57,7 @@ pub fn device_info(agent: &Agent) -> Result<serde_json::Value, String> {
         "android_release": info.android_release,
         "sdk_int": info.sdk_int,
         "locale": info.locale,
+        "time_zone": info.time_zone,
         "screen_width_px": info.screen_width_px,
         "screen_height_px": info.screen_height_px,
     }))
@@ -311,6 +312,7 @@ pub fn sms(agent: &Agent, req: &ActionRequest) -> Result<serde_json::Value, Stri
                 "sender": m.sender,
                 "body": m.body,
                 "timestamp_ms": m.timestamp_ms,
+                "time": utc_text(m.timestamp_ms),
             })
         })
         .collect();
@@ -344,6 +346,7 @@ pub fn calls(agent: &Agent, req: &ActionRequest) -> Result<serde_json::Value, St
                 "name": c.name,
                 "type": c.call_type,
                 "timestamp_ms": c.timestamp_ms,
+                "time": utc_text(c.timestamp_ms),
                 "duration_s": c.duration_s,
             })
         })
@@ -406,6 +409,8 @@ pub fn calendar(agent: &Agent, req: &ActionRequest) -> Result<serde_json::Value,
                         "location": e.location,
                         "start_ms": e.start_ms,
                         "end_ms": e.end_ms,
+                        "start": utc_text(e.start_ms),
+                        "end": utc_text(e.end_ms),
                         "calendar": e.calendar_name,
                     })
                 })
@@ -418,12 +423,15 @@ pub fn calendar(agent: &Agent, req: &ActionRequest) -> Result<serde_json::Value,
             if title.is_empty() {
                 return Err(r#"calendar add requires {"title": "..."}"#.into());
             }
-            let start = i64_param(&p_params, "start_ms");
+            let start = time_param(&p_params, "start")?;
             // A missing start used to become 0 — an event on 1 Jan 1970.
             if start <= 0 {
-                return Err(r#"calendar add requires {"start_ms": <epoch ms>}"#.into());
+                return Err(
+                    r#"calendar add requires {"start_ms": <epoch ms>} or {"start": "2026-12-31T18:00:00+05:00"}"#
+                        .into(),
+                );
             }
-            let end = i64_param(&p_params, "end_ms");
+            let end = time_param(&p_params, "end")?;
             if end > 0 && end < start {
                 return Err("event end is before its start".into());
             }
@@ -442,6 +450,100 @@ pub fn calendar(agent: &Agent, req: &ActionRequest) -> Result<serde_json::Value,
         }
         other => Err(format!("unknown calendar action `{other}`")),
     }
+}
+
+/// `{key}_ms`, or `{key}` as RFC 3339: a model gets a written time right far more
+/// often than a number of milliseconds. 0 when neither is given.
+fn time_param(p: &serde_json::Value, key: &str) -> Result<i64, String> {
+    match p.get(key).and_then(|v| v.as_str()) {
+        Some(text) if !text.trim().is_empty() => rfc3339_ms(text.trim()).ok_or_else(|| {
+            format!(r#""{key}" must look like 2026-12-31T18:00:00+05:00, got `{text}`"#)
+        }),
+        _ => Ok(i64_param(p, &format!("{key}_ms"))),
+    }
+}
+
+/// `2026-12-31T18:00[:00[.123]](Z|+05:00)`; the offset is required, a guess would be wrong.
+fn rfc3339_ms(text: &str) -> Option<i64> {
+    if !text.is_ascii() || text.len() < 17 {
+        return None;
+    }
+    let (date, rest) = text.split_at(10);
+    let clock = rest.strip_prefix(['T', 't', ' '])?;
+    let at = clock.find(['Z', 'z', '+', '-'])?;
+    let (clock, zone) = clock.split_at(at);
+    let numbers = |s: &str, by: char| -> Option<Vec<i64>> {
+        s.split(by)
+            .map(|n| {
+                let digits = !n.is_empty() && n.len() <= 4 && n.bytes().all(|b| b.is_ascii_digit());
+                digits.then(|| n.parse().ok()).flatten()
+            })
+            .collect()
+    };
+    let &[year, month, day] = numbers(date, '-')?.as_slice() else {
+        return None;
+    };
+    let whole = clock.split('.').next()?;
+    let (hour, minute, second) = match *numbers(whole, ':')?.as_slice() {
+        [h, m] => (h, m, 0),
+        [h, m, s] => (h, m, s),
+        _ => return None,
+    };
+    let offset = match zone {
+        "Z" | "z" => 0,
+        _ => {
+            let &[h, m] = numbers(&zone[1..], ':')?.as_slice() else {
+                return None;
+            };
+            let minutes = (h <= 14 && m < 60).then_some(h * 60 + m)?;
+            if zone.starts_with('-') {
+                -minutes
+            } else {
+                minutes
+            }
+        }
+    };
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let last_day = match month {
+        2 => 28 + i64::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if !(1..=last_day).contains(&day) || hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+    // days from civil (Howard Hinnant)
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    Some((days * 86_400 + hour * 3600 + (minute - offset) * 60 + second) * 1000)
+}
+
+/// `2026-12-31T13:00:00Z`; the numbers stay next to it for programs.
+fn utc_text(ms: i64) -> String {
+    let secs = ms.div_euclid(1000);
+    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // civil from days (Howard Hinnant)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (
+        doy - (153 * mp + 2) / 5 + 1,
+        if mp < 10 { mp + 3 } else { mp - 9 },
+    );
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        rest / 3600,
+        rest / 60 % 60,
+        rest % 60
+    )
 }
 
 #[cfg(test)]
@@ -551,6 +653,7 @@ mod tests {
                 android_release: "14".into(),
                 sdk_int: 34,
                 locale: "ru-RU".into(),
+                time_zone: "Asia/Tashkent".into(),
                 screen_width_px: 1080,
                 screen_height_px: 1920,
             }
@@ -784,6 +887,55 @@ mod tests {
     // ---------------------------------------------------------- tests
 
     #[test]
+    fn written_times_are_understood() {
+        let ms = 1_798_722_000_000;
+        for ok in [
+            "2026-12-31T18:00:00+05:00",
+            "2026-12-31T18:00+05:00",
+            "2026-12-31 13:00:00.250Z",
+            "2026-12-31T08:30:00-04:30",
+        ] {
+            assert_eq!(rfc3339_ms(ok), Some(ms), "{ok}");
+        }
+        assert_eq!(utc_text(ms), "2026-12-31T13:00:00Z");
+        assert_eq!(
+            rfc3339_ms("2028-02-29T00:00:00Z").map(utc_text).unwrap(),
+            "2028-02-29T00:00:00Z"
+        );
+        for bad in [
+            "2026-12-31T18:00:00",
+            "2026-02-30T18:00:00Z",
+            "2026-13-01T18:00:00Z",
+            "2026-12-31T25:00:00Z",
+            "2026-12-31T18:00:00+5",
+            "tomorrow at six pm Z",
+            "2026-12-31T18:00:00+пять",
+        ] {
+            assert_eq!(rfc3339_ms(bad), None, "{bad}");
+        }
+        assert!(time_param(&serde_json::json!({"start": "soon"}), "start").is_err());
+        assert_eq!(
+            time_param(&serde_json::json!({"start_ms": 7}), "start"),
+            Ok(7)
+        );
+    }
+
+    #[test]
+    fn the_chat_on_the_phone_runs_abilities_without_a_host() {
+        let agent = agent_with(|a| a.set_device_info(std::sync::Arc::new(FakeInfo)));
+        let r = agent.run_local("device".into(), b"{}".to_vec());
+        assert!(matches!(r.status, crate::ffi::ActionReplyStatus::Ok));
+        assert!(String::from_utf8(r.data_json).unwrap().contains("MI 6"));
+
+        let agent = agent_with(|a| a.set_dnd(std::sync::Arc::new(RefusingDnd)));
+        let r = agent.run_local("dnd".into(), br#"{"action":"set","mode":"all"}"#.to_vec());
+        assert!(matches!(r.status, crate::ffi::ActionReplyStatus::Error));
+        assert!(r.error.contains("failed to set dnd filter"), "{}", r.error);
+        let r = agent.run_local("nope".into(), Vec::new());
+        assert!(r.error.contains("unknown capability"), "{}", r.error);
+    }
+
+    #[test]
     fn device_info_roundtrips_all_fields() {
         let agent = agent_with(|a| a.set_device_info(std::sync::Arc::new(FakeInfo)));
         let (status, body) = dispatch(&agent, "device", request("", serde_json::json!({})));
@@ -791,6 +943,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&body).unwrap();
         assert_eq!(v["model"], "MI 6");
         assert_eq!(v["sdk_int"], 34);
+        assert_eq!(v["time_zone"], "Asia/Tashkent");
         assert_eq!(v["screen_width_px"], 1080);
     }
 

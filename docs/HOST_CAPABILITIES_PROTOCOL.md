@@ -169,7 +169,7 @@ No action name required. Response:
 ```json
 {
   "model": "MI 6", "manufacturer": "Xiaomi", "brand": "xiaomi",
-  "android_release": "14", "sdk_int": 34, "locale": "ru-RU",
+  "android_release": "14", "sdk_int": 34, "locale": "ru-RU", "time_zone": "Asia/Tashkent",
   "screen_width_px": 1080, "screen_height_px": 1920
 }
 ```
@@ -261,8 +261,8 @@ TelecomManager (works with the app in the background). Needs CALL_PHONE.
 
 | action | params | response |
 |--------|--------|----------|
-| `upcoming` (default) | `{"days"?: ≤31, "limit"?: ≤100}` | `[{"title","description","location","start_ms","end_ms","calendar"}]` soonest first |
-| `add` | `{"title"!, "description"?, "location"?, "start_ms"!, "end_ms"?}` | `{"ok": true, "event_id": <row id>}`; end defaults to start; errors on missing WRITE_CALENDAR / bad time order |
+| `upcoming` (default) | `{"days"?: ≤31, "limit"?: ≤100}` | `[{"title","description","location","start_ms","end_ms","start","end","calendar"}]` soonest first; `start`/`end` are the same moments as UTC text |
+| `add` | `{"title"!, "description"?, "location"?, "start_ms"!, "end_ms"?}`, or `"start"`/`"end"` as text with an offset (`2026-12-31T18:00:00+05:00`) | `{"ok": true, "event_id": <row id>}`; end defaults to start; errors on missing WRITE_CALENDAR / bad time order |
 
 ---
 

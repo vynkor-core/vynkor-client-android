@@ -102,10 +102,15 @@ class ChatStream(private val onDelta: (String) -> Unit) : StreamListener {
         internal fun parseReply(data: JSONObject): AiReply {
             val usage = data.optJSONObject("usage")
             return AiReply(
-                content = data.optString("content"),
+                content = if (data.isNull("content")) "" else data.optString("content"),
                 stopReason = data.optString("stop_reason"),
                 inputTokens = usage?.optLong("input_tokens") ?: 0L,
                 outputTokens = usage?.optLong("output_tokens") ?: 0L,
+                toolCalls = data.optJSONArray("tool_calls")?.let { calls ->
+                    (0 until calls.length()).mapNotNull { calls.optJSONObject(it) }.map {
+                        ToolCall(it.optString("id"), it.optString("name"), it.optString("arguments_json"))
+                    }
+                }.orEmpty(),
             )
         }
     }

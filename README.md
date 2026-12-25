@@ -143,8 +143,15 @@ switch:
   `requires_confirmation` pause the goal; the app asks you and resumes it
   (`goal_resume`). The goal is the last user message; earlier turns and
   project files go in as `context`.
-* **Model** — a bare `ai.chat_completion` with the chosen model (no tools).
+* **Model** — a bare `ai.chat_completion` with the chosen model.
   Models listed by the host are sent by id; the host resolves the key.
+
+Either way, and with Vynkor AI too, every message tells the assistant what this
+phone can do (`PhoneTools`): flashlight, calls, SMS, contacts, calendar, apps,
+sound, brightness and the rest, limited to what you allowed under
+**Settings → Capabilities**. The model may call these; what is not allowed is
+named, so it can say where to allow it. An SMS or a call still waits for your
+tap on the phone. The agent needs the `agent` plugin 0.1.10 or newer for this.
 
 ## Voice
 
@@ -235,7 +242,9 @@ stay on the device.
 Signing in to a Vynkor account adds **Vynkor AI** next to the computers. It
 answers straight from vynkor.win (`/v1/chat/completions`, streamed) and spends
 the account's credits. Voice, chats, projects and backups work as usual, but it
-has no tools: plugins, approvals and phone capabilities need a computer.
+reaches only this phone: the computer, its files and plugins need a connection.
+What the assistant reads on the phone for an answer (an SMS, a contact) goes to
+Vynkor AI with the question.
 Choosing it stops the connection to the computer; choosing the computer brings
 it back. A cloud server of your own is made and paired at `vynkor.win/server`;
 the account screen shows its state and links there.

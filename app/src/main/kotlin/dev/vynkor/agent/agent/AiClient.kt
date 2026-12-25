@@ -12,6 +12,8 @@ data class AiReply(
     val stopReason: String,
     val inputTokens: Long,
     val outputTokens: Long,
+    /** Tools the model wants to run before it answers. */
+    val toolCalls: List<ToolCall> = emptyList(),
 )
 
 data class AiModel(
@@ -60,6 +62,17 @@ object AiClient {
     private const val GOAL_MAX_CHARS = 4000
     private const val CONTEXT_MAX_CHARS = 12_000
     private const val TITLE_MAX_CHARS = 60
+    private const val NOTE_MAX_CHARS = 1000
+
+    /** The model's own turn with its tool calls, as `ai` wants it back. */
+    internal fun toolTurn(reply: AiReply): JSONObject {
+        val calls = JSONArray()
+        reply.toolCalls.forEach {
+            calls.put(JSONObject().put("id", it.id).put("name", it.name).put("arguments_json", it.arguments))
+        }
+        return JSONObject().put("role", "assistant").put("content", reply.content.ifBlank { null } ?: JSONObject.NULL)
+            .put("tool_calls", calls)
+    }
 
     /**
      * CD-03: the same completion, streamed. `onDelta` gets text as the model
@@ -70,12 +83,13 @@ object AiClient {
     fun chatStream(
         agent: Agent,
         profile: HostProfile,
-        messages: List<Pair<String, String>>,
+        messages: List<JSONObject>,
+        tools: JSONArray?,
         onDelta: (String) -> Unit,
         onCancelable: ((() -> Unit)) -> Unit,
     ): AiReply {
         val stream = ChatStream(onDelta)
-        val params = chatParams(profile, messages)
+        val params = chatParams(profile, messages, tools)
         val id = agent.requestStream(
             "kernel",
             "chat_completion",
@@ -98,19 +112,17 @@ object AiClient {
 
     private fun chatParams(
         profile: HostProfile,
-        messages: List<Pair<String, String>>,
+        messages: List<JSONObject>,
+        tools: JSONArray?,
     ): JSONObject {
-        val msgs = JSONArray()
-        messages.forEach { (role, content) ->
-            msgs.put(JSONObject().put("role", role).put("content", content))
-        }
         return JSONObject().apply {
             if (profile.aiAgent.isNotBlank()) {
                 put("agent_id", profile.aiAgent)
             } else {
                 put("model", profile.aiModel)
             }
-            put("messages", msgs)
+            put("messages", JSONArray(messages))
+            if (tools != null && tools.length() > 0) put("tools", tools)
             put("max_tokens", 1024)
             put("timeout_ms", 30_000)
         }
@@ -129,12 +141,17 @@ object AiClient {
         goal: String,
         context: String?,
         title: String,
+        deviceTools: JSONArray,
+        deviceNote: String,
     ): GoalOutcome {
         val params = JSONObject().apply {
             put("goal", goal.take(GOAL_MAX_CHARS).ifBlank { "(see context)" })
             if (!context.isNullOrBlank()) put("context", context.takeLast(CONTEXT_MAX_CHARS))
             if (title.isNotBlank()) put("title", title.take(TITLE_MAX_CHARS))
             if (profile.aiAgent.isNotBlank()) put("agent_id", profile.aiAgent)
+            // an agent plugin before 0.1.10 ignores both
+            put("device_tools", deviceTools)
+            put("device_note", deviceNote.take(NOTE_MAX_CHARS))
         }
         return parseGoal(request(agent, "goal_start", params, AGENT_TIMEOUT_MS))
     }

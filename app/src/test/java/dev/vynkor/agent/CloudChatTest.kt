@@ -6,6 +6,7 @@ import dev.vynkor.agent.agent.AiException
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.ToolCall
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -51,15 +52,38 @@ class CloudChatTest {
     }
 
     @Test
-    fun `there is one system message and the history follows it`() {
-        val body = CloudChat.body(listOf("user" to "hi", "assistant" to "hello", "user" to "bye"), "Project: Garden")
-        val messages = body.getJSONArray("messages")
-        assertTrue(body.getBoolean("stream"))
+    fun `a tool call arrives in pieces`() {
+        val reply = CloudChat.read(
+            sse(
+                """{"choices":[{"delta":{"content":null,"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"sms","arguments":""}}]}}]}""",
+                """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":null,"function":{"name":null,"arguments":"{\"action\":"}}]}}]}""",
+                """{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"inbox\"}"}}]}}]}""",
+                """{"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"name":"battery","arguments":"{}"}}]}}]}""",
+                """{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}""",
+                "[DONE]",
+            ),
+        ) {}
         assertEquals(
-            listOf("system", "user", "assistant", "user"),
-            (0 until messages.length()).map { messages.getJSONObject(it).getString("role") },
+            listOf(ToolCall("a", "sms", """{"action":"inbox"}"""), ToolCall("call_1", "battery", "{}")),
+            reply.toolCalls,
         )
-        assertTrue(messages.getJSONObject(0).getString("content").endsWith("Project: Garden"))
+        val turn = CloudChat.toolTurn(reply)
+        assertTrue(turn.isNull("content"))
+        val call = turn.getJSONArray("tool_calls").getJSONObject(0)
+        assertEquals("function", call.getString("type"))
+        assertEquals("""{"action":"inbox"}""", call.getJSONObject("function").getString("arguments"))
+    }
+
+    @Test
+    fun `the request carries the phone's tools and one system message`() {
+        val phone = PhoneTools({ true }) { _, _ -> error("not called") }
+        val body = CloudChat.body(listOf(CloudChat.system(phone, "Project: Garden"), CloudChat.message("user", "hi")), phone.forCloud())
+        assertTrue(body.getBoolean("stream"))
+        val system = body.getJSONArray("messages").getJSONObject(0)
+        assertEquals("system", system.getString("role"))
+        assertTrue(system.getString("content").endsWith("Project: Garden"))
+        assertTrue(system.getString("content").contains("flashlight"))
+        assertEquals("flashlight", body.getJSONArray("tools").getJSONObject(0).getJSONObject("function").getString("name"))
     }
 
     @Test
