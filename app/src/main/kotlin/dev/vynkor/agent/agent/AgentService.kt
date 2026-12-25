@@ -2,6 +2,8 @@ package dev.vynkor.agent.agent
 
 import android.app.Notification
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -46,6 +48,30 @@ class AgentService : Service() {
     private var renewal: Job? = null
     private var notices: Job? = null
 
+    // One rotation at a time: the refresh token is single-use, and a restart
+    // may ask again while the previous answer is still on its way.
+    private val rotation = Mutex()
+
+    /** The saved profile with a fresh access token, or null when the host gave none. */
+    private suspend fun renewed(profileId: String): HostProfile? =
+        // Finish a rotation even if the user switches hosts during the POST.
+        withContext(NonCancellable) {
+            rotation.withLock {
+                val saved = ProfileStore.list(this@AgentService).firstOrNull { it.id == profileId }
+                    ?: return@withLock null
+                if (!saved.needsRenewal(System.currentTimeMillis())) return@withLock saved
+                val result = withContext(Dispatchers.IO) { runCatching { TicketExchange.renew(saved) }.getOrNull() }
+                    ?: return@withLock null
+                val current = ProfileStore.list(this@AgentService).firstOrNull { it.id == profileId }
+                if (current == null || current.refreshToken != saved.refreshToken ||
+                    current.hostUrl != saved.hostUrl || current.deviceId != saved.deviceId) return@withLock result
+                val fresh = current.copy(jwtToken = result.jwtToken,
+                    refreshToken = result.refreshToken, renewAtMs = result.renewAtMs)
+                ProfileStore.save(this@AgentService, fresh)
+                fresh
+            }
+        }
+
     private fun scheduleRenewal(profileId: String) {
         renewal?.cancel()
         renewal = CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -57,19 +83,9 @@ class AgentService : Service() {
                     delay(minOf(wait, 60_000L))
                     continue
                 }
-                // Finish a rotation even if the user switches hosts during the POST.
-                val fresh = withContext(NonCancellable) {
-                    val result = withContext(Dispatchers.IO) { runCatching { TicketExchange.renew(saved) }.getOrNull() }
-                    val current = ProfileStore.list(this@AgentService).firstOrNull { it.id == profileId }
-                    if (result != null && current != null && current.refreshToken == saved.refreshToken &&
-                        current.hostUrl == saved.hostUrl && current.deviceId == saved.deviceId) {
-                        ProfileStore.save(this@AgentService, current.copy(jwtToken = result.jwtToken,
-                            refreshToken = result.refreshToken, renewAtMs = result.renewAtMs))
-                        if (ProfileStore.active(this@AgentService)?.id == profileId) {
-                            agent?.updateAccessToken(result.jwtToken)
-                        }
-                    }
-                    result
+                val fresh = renewed(profileId)
+                if (fresh != null && ProfileStore.active(this@AgentService)?.id == profileId) {
+                    agent?.updateAccessToken(fresh.jwtToken)
                 }
                 if (fresh == null) delay(60_000L)
             }
@@ -127,12 +143,33 @@ class AgentService : Service() {
         return START_STICKY
     }
 
-    private fun startAgent() {
+    /**
+     * An access token lives for minutes, so after a pause it is always old. Connecting
+     * with it is refused and reads as «pair again», though a renewal is all it takes:
+     * renew first, then connect with whatever there is.
+     */
+    private fun renewThenStart(profile: HostProfile) {
+        AgentHolder.hostStatus.value = HostStatus.Connecting
+        connectionLine = getString(R.string.service_connecting)
+        updateNotification()
+        // not `immediate`: `renewal` must be this job before startAgent replaces it
+        renewal = CoroutineScope(Dispatchers.Main).launch {
+            renewed(profile.id)
+            ensureActive()
+            startAgent(renewFirst = false)
+        }
+    }
+
+    private fun startAgent(renewFirst: Boolean = true) {
         if (agent != null) return
         val profile = ProfileStore.active(this)
         if (profile == null || profile.hostUrl.isBlank()) {
             Log.w(TAG, "no host configured, stopping")
             stopSelf()
+            return
+        }
+        if (renewFirst && profile.needsRenewal(System.currentTimeMillis())) {
+            if (renewal?.isActive != true) renewThenStart(profile)
             return
         }
         val config = AgentConfig(

@@ -5,6 +5,7 @@ import java.net.InetSocketAddress
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -99,6 +100,10 @@ class TicketExchangeTest {
         assertEquals(profile.deviceSecret, fresh.deviceSecret)
         assertTrue(fresh.renewAtMs in (before + 720000)..(System.currentTimeMillis() + 720000))
         assertEquals(fresh, HostProfile.fromJson(fresh.toJson()))
+        // an old key is renewed before it is shown to the host, a good one is not
+        assertFalse(fresh.needsRenewal(before))
+        assertTrue(fresh.needsRenewal(fresh.renewAtMs))
+        assertFalse("nothing to renew with", fresh.copy(refreshToken = "").needsRenewal(fresh.renewAtMs))
         assertTrue(runCatching { TicketExchange.session(profile, reply.put("device_id", "other")) }.isFailure)
         assertTrue(runCatching { TicketExchange.renew(fresh.copy(hostUrl = "ws://localhost/ws")) }.isFailure)
     }
