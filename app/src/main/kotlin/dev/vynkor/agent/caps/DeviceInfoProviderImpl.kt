@@ -26,6 +26,7 @@ class DeviceInfoProviderImpl(context: Context) : DeviceInfoProvider {
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             sdkInt = Build.VERSION.SDK_INT.toUShort(),
             locale = Locale.getDefault().toLanguageTag(),
+            timeZone = java.util.TimeZone.getDefault().id,
             screenWidthPx = w.toUInt(),
             screenHeightPx = h.toUInt(),
         )

@@ -3,7 +3,9 @@ package dev.vynkor.agent
 import android.content.Context
 import dev.vynkor.agent.agent.AiClient
 import dev.vynkor.agent.agent.AiContext
+import dev.vynkor.agent.agent.AiException
 import dev.vynkor.agent.agent.AiModel
+import dev.vynkor.agent.agent.AiReply
 import dev.vynkor.agent.agent.Attachment
 import dev.vynkor.agent.agent.AttachmentStore
 import dev.vynkor.agent.agent.Chat
@@ -14,6 +16,8 @@ import dev.vynkor.agent.agent.GoalOutcome
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.ProjectFilesStore
 import dev.vynkor.agent.agent.ProjectStore
+import dev.vynkor.agent.agent.ToolLoop
+import org.json.JSONObject
 
 /** Turns a chat into a request to the host and its outcome into a [Reply]. Blocking: call off the main thread. */
 internal class ChatCompletion(
@@ -30,35 +34,50 @@ internal class ChatCompletion(
     }
 
     private fun askCloud(active: HostProfile, target: Chat): Reply {
-        val reply = CloudChat.ask(
-            context, history(target), buildContextBlock(active.id, target),
-            onDelta = { ChatRequests.appendPartial(active.id, target.id, it) },
-            onCancelable = ChatRequests::setCancelHook,
-        )
+        val phone = PhoneTools.of(context)
+        val loop = loop(active, target, phone, CloudChat::toolTurn)
+        val messages = listOf(CloudChat.system(phone, buildContextBlock(active.id, target))) + history(target)
+        val reply = loop.answer(messages) { all, onDelta, onCancelable ->
+            CloudChat.ask(context, all, phone.forCloud(), onDelta, onCancelable)
+        }
         return Reply.Text(reply.content, streamed = true)
     }
+
+    private fun loop(active: HostProfile, target: Chat, phone: PhoneTools, encode: (AiReply) -> JSONObject) =
+        ToolLoop(phone::run, encode) { ChatRequests.appendPartial(active.id, target.id, it) }
+            .also { ChatRequests.setCancelHook(it::stop) }
 
     // R-05: bounded history window. Only roles the API accepts — local
     // "error" bubbles used to be sent and made the provider reject the
     // whole request.
-    private fun history(target: Chat): List<Pair<String, String>> =
-        conversation(target).takeLast(HISTORY_WINDOW).map { it.role to it.content.ifBlank { ATTACHMENT_ONLY } }
+    private fun history(target: Chat): List<JSONObject> = conversation(target).takeLast(HISTORY_WINDOW)
+        .map { CloudChat.message(it.role, it.content.ifBlank { ATTACHMENT_ONLY }) }
 
-    /** Model route: bare ai.chat_completion over the bounded history. */
+    /** Model route: ai.chat_completion over the bounded history, with the phone's own tools. */
     private fun askModel(agent: Agent, active: HostProfile, target: Chat): Reply {
-        val history = history(target)
-        val contextBlock = buildContextBlock(active.id, target)
-        val messages = if (contextBlock != null) listOf("system" to contextBlock) + history else history
+        val phone = PhoneTools.of(context)
+        val loop = loop(active, target, phone, AiClient::toolTurn)
+        val content = try {
+            askModel(agent, active, target, loop, phone)
+        } catch (e: AiException) {
+            // some local models know no tools and refuse the whole request
+            if (loop.started || e.message?.contains("tool", ignoreCase = true) != true) throw e
+            askModel(agent, active, target, loop, null)
+        }
+        return Reply.Text(content, streamed = true)
+    }
+
+    private fun askModel(agent: Agent, active: HostProfile, target: Chat, loop: ToolLoop, phone: PhoneTools?): String {
+        val system = listOfNotNull(phone?.prompt(), buildContextBlock(active.id, target))
+        val messages = history(target).let {
+            if (system.isEmpty()) it else listOf(CloudChat.message("system", system.joinToString("\n\n"))) + it
+        }
+        val profile = active.copy(aiModel = active.hostModel(hostModels()))
         // CD-03: streamed — text shows up as it is generated, and Stop ends
         // the generation host-side instead of just hiding the reply
-        val reply = AiClient.chatStream(
-            agent,
-            active.copy(aiModel = active.hostModel(hostModels())),
-            messages,
-            onDelta = { ChatRequests.appendPartial(active.id, target.id, it) },
-            onCancelable = ChatRequests::setCancelHook,
-        )
-        return Reply.Text(reply.content, streamed = true)
+        return loop.answer(messages) { all, onDelta, onCancelable ->
+            AiClient.chatStream(agent, profile, all, phone?.forHostModel(), onDelta, onCancelable)
+        }.content
     }
 
     /** Agent route: the last user turn is the goal, the rest is context. */
@@ -72,7 +91,8 @@ internal class ChatCompletion(
             buildContextBlock(active.id, target),
             prior.ifBlank { null }?.let { "Conversation so far:\n$it" },
         ).joinToString("\n\n").ifBlank { null }
-        return goalReply(AiClient.goalStart(agent, active, goal, background, target.title))
+        val phone = PhoneTools.of(context)
+        return goalReply(AiClient.goalStart(agent, active, goal, background, target.title, phone.forAgent(), phone.note()))
     }
 
     fun goalReply(outcome: GoalOutcome): Reply = when (outcome) {

@@ -22,22 +22,8 @@ import dev.vynkor.agent.ChatActivity
 import dev.vynkor.agent.ConnectionStatus
 import dev.vynkor.agent.R
 import dev.vynkor.agent.agent.HostStatus
-import dev.vynkor.agent.caps.BatteryProviderImpl
-import dev.vynkor.agent.caps.BluetoothProviderImpl
-import dev.vynkor.agent.caps.BrightnessProviderImpl
-import dev.vynkor.agent.caps.CalendarProviderImpl
-import dev.vynkor.agent.caps.CallsProviderImpl
-import dev.vynkor.agent.caps.ClipboardProviderImpl
-import dev.vynkor.agent.caps.ContactsProviderImpl
-import dev.vynkor.agent.caps.DeviceInfoProviderImpl
-import dev.vynkor.agent.caps.DndProviderImpl
-import dev.vynkor.agent.caps.FlashlightProviderImpl
-import dev.vynkor.agent.caps.LauncherProviderImpl
-import dev.vynkor.agent.caps.LocationProviderImpl
-import dev.vynkor.agent.caps.RingerProviderImpl
-import dev.vynkor.agent.caps.SmsProviderImpl
 import dev.vynkor.agent.caps.SpeakerSinkImpl
-import dev.vynkor.agent.caps.WifiProviderImpl
+import dev.vynkor.agent.caps.registerPhone
 import android.content.pm.ServiceInfo
 import androidx.core.app.ServiceCompat
 import java.util.concurrent.Executors
@@ -188,25 +174,11 @@ class AgentService : Service() {
             userId = profile.userId.ifBlank { "default" },
         )
         val a = Agent(config)
-        a.setBattery(BatteryProviderImpl(this))
-        a.setLocation(LocationProviderImpl(this))
-        a.setClipboard(ClipboardProviderImpl(this))
-        a.setContacts(ContactsProviderImpl(this))
+        registerPhone(a, this)
         val speaker = SpeakerSinkImpl(this)
         a.setSpeaker(speaker)
         sink = speaker
         speaker.attachAgent(a)
-        a.setDeviceInfo(DeviceInfoProviderImpl(this))
-        a.setWifi(WifiProviderImpl(this))
-        a.setBluetooth(BluetoothProviderImpl(this))
-        a.setDnd(DndProviderImpl(this))
-        a.setRinger(RingerProviderImpl(this))
-        a.setBrightness(BrightnessProviderImpl(this))
-        a.setFlashlight(FlashlightProviderImpl(this))
-        a.setLauncher(LauncherProviderImpl(this))
-        a.setSms(SmsProviderImpl(this))
-        a.setCalls(CallsProviderImpl(this))
-        a.setCalendar(CalendarProviderImpl(this))
 
         val hostLabel = profile.name.ifBlank {
             profile.hostUrl.substringAfter("://").substringBefore(':')

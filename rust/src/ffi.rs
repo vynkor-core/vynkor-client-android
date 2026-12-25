@@ -172,6 +172,8 @@ pub struct DeviceInfo {
     pub android_release: String,
     pub sdk_int: u16,
     pub locale: String,
+    /// IANA name, like `Asia/Tashkent`.
+    pub time_zone: String,
     pub screen_width_px: u32,
     pub screen_height_px: u32,
 }
