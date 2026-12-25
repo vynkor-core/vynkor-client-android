@@ -38,6 +38,9 @@ data class HostProfile(
 ) {
     val usesAgent: Boolean get() = chatTarget != CHAT_TARGET_AI
 
+    /** The access token is about to run out or already has, and there is a way to get another. */
+    fun needsRenewal(nowMs: Long): Boolean = refreshToken.isNotEmpty() && renewAtMs <= nowMs
+
     /** Vynkor AI from the account, not a computer. */
     val cloud: Boolean get() = id == CLOUD_ID
 
