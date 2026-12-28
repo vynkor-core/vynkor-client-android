@@ -35,10 +35,6 @@ internal class OrbMotion {
     var voice = 0f
         private set
 
-    /** The comet that runs around while an answer is prepared, 0..1. */
-    var comet = 0f
-        private set
-
     /** The key turns from a rounded square into a circle, 0..1. */
     var round = 0f
         private set
@@ -110,7 +106,6 @@ internal class OrbMotion {
         glow = glide(glow, glowTo, dt, 8f)
         waves = glide(waves, wavesTo, dt, 5f)
         voice = glide(voice, voiceTo, dt, 10f)
-        comet = glide(comet, if (mode == Mode.THINKING || mode == Mode.WAITING) 1f else 0f, dt, 5f)
         round = glide(round, if (mode == Mode.IDLE) 0f else 1f, dt, 9f)
         val keyTo = if (pressed) 0.88f else 1f + if (mode == Mode.LISTENING) 0.06f * loudness else 0f
         keySpeed += ((keyTo - key) * STIFFNESS - keySpeed * DAMPING) * dt
@@ -119,7 +114,7 @@ internal class OrbMotion {
         icon += iconSpeed * dt
         angle = (angle + speed * dt) % 360f
         if (mode != Mode.IDLE || pressed) return true
-        return speed > CALM_SPEED + 1f || waves > 0.01f || voice > 0.01f || comet > 0.01f || round > 0.01f ||
+        return speed > CALM_SPEED + 1f || waves > 0.01f || voice > 0.01f || round > 0.01f ||
             abs(cookie - 1f) > 0.02f || abs(key - 1f) > 0.003f || abs(icon - 1f) > 0.003f
     }
 

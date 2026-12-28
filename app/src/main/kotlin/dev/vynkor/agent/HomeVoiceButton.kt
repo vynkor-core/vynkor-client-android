@@ -10,7 +10,6 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.os.SystemClock
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatImageButton
@@ -39,10 +38,6 @@ class HomeVoiceButton @JvmOverloads constructor(
     private val motion = OrbMotion()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cometPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outer = MaterialColors.getColor(this, MaterialR.attr.colorSurfaceContainerLow)
     private val ring = MaterialColors.getColor(this, MaterialR.attr.colorPrimaryContainer)
@@ -127,11 +122,6 @@ class HomeVoiceButton @JvmOverloads constructor(
                 w / 2f, h / 2f, radius * RING,
                 intArrayOf(key, key, ColorUtils.setAlphaComponent(key, 0)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
             )
-            cometPaint.shader = SweepGradient(
-                w / 2f, h / 2f,
-                intArrayOf(ColorUtils.setAlphaComponent(key, 0), ColorUtils.setAlphaComponent(key, 0), key), floatArrayOf(0f, 0.45f, 0.97f),
-            )
-            cometPaint.strokeWidth = radius * 0.035f
         }
         val half = radius * 0.307f
         keyRect.set(w / 2f - half, h / 2f - half, w / 2f + half, h / 2f + half)
@@ -150,7 +140,6 @@ class HomeVoiceButton @JvmOverloads constructor(
         glowPaint.alpha = (90 * motion.glow).roundToInt().coerceIn(0, 255)
         canvas.drawCircle(cx, cy, radius * RING, glowPaint)
         if (motion.voice > 0.01f) drawVoice(canvas, cx, cy, radius)
-        if (motion.comet > 0.01f) drawComet(canvas, cx, cy, radius)
         if (cookieDepth != motion.depth) {
             cookieDepth = motion.depth
             cookiePath = CookieShape.path(cx, cy, radius * COOKIE, lobes = 9, depth = cookieDepth)
@@ -192,16 +181,6 @@ class HomeVoiceButton @JvmOverloads constructor(
             paint.color = ColorUtils.setAlphaComponent(key, (48 * minOf(1f, motion.voice * 2f)).roundToInt())
             canvas.drawPath(voicePath, paint)
         }
-    }
-
-    /** A light with a tail running around the inner edge of the ring. */
-    private fun drawComet(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        cometPaint.alpha = (255 * motion.comet).roundToInt().coerceIn(0, 255)
-        canvas.save()
-        canvas.rotate(motion.seconds * 210f % 360f, cx, cy)
-        val r = radius * (RING - 0.045f)
-        canvas.drawArc(cx - r, cy - r, cx + r, cy + r, 160f, 188f, false, cometPaint)
-        canvas.restore()
     }
 
     /** Two rings running from the edge of the orb outwards, fading on the way. */
