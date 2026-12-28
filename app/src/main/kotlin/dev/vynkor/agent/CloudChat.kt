@@ -105,8 +105,7 @@ internal object CloudChat {
     /** Without the limits the model promises to look into mail or files it cannot reach. */
     internal fun system(phone: PhoneTools, background: String?): JSONObject {
         val limits = "You have no access to the user's computer, files, mail or the internet. When a request needs " +
-            "them, say so and suggest connecting a computer with Vynkor in the app. Answers may be read aloud: " +
-            "keep them short unless asked for more."
+            "them, say so and suggest connecting a computer with Vynkor in the app."
         return message("system", listOfNotNull(phone.prompt(), limits, background).joinToString("\n\n"))
     }
 

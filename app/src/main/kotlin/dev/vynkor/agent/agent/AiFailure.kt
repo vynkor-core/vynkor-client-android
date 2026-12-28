@@ -17,6 +17,7 @@ enum class AiFailure(val text: Int) {
     TimedOut(R.string.ai_err_timed_out),
     Provider(R.string.ai_err_provider),
     Offline(R.string.not_connected),
+    NoInternet(R.string.ai_err_no_internet),
     Unknown(R.string.ai_error);
 
     companion object {
@@ -25,6 +26,8 @@ enum class AiFailure(val text: Int) {
             fun has(vararg parts: String) = parts.any { it in s }
             fun code(vararg codes: Int) = codes.any { Regex("(?<!\\d)$it(?!\\d)").containsMatchIn(s) }
             return when {
+                // the computer or server Vynkor runs on, not the phone
+                has("failed to resolve host", "dns error", "name resolution", "network is unreachable") -> NoInternet
                 has("quota", "insufficient credit", "insufficient balance", "billing", "payment required") || code(402) -> Quota
                 has("rate limit", "rate_limit", "too many requests") || code(429) -> TooOften
                 has("api key", "api_key", "apikey", "unauthorized", "authentication", "invalid key") || code(401, 403) -> Key

@@ -145,14 +145,17 @@ internal class DictationController(
     private fun startPartials(capture: DictationRecording) {
         val startedAt = TimeSource.Monotonic.markNow()
         partialJob = scope.launch {
+            var shown: String? = null
             while (isActive) {
-                delay(1000)
+                delay(PARTIAL_EVERY_MS)
                 if (startedAt.elapsedNow() >= 5.minutes) {
                     stop()
                     onIssue(Issue.SESSION_LIMIT)
                     break
                 }
-                withContext(decoder) { capture.partial() }?.let { applyTranscript(it) }
+                val text = withContext(decoder) { capture.partial() } ?: continue
+                if (text != shown) applyTranscript(text)
+                shown = text
             }
         }
     }
@@ -167,5 +170,10 @@ internal class DictationController(
         if (phase == next) return
         phase = next
         onPhase(next)
+    }
+
+    private companion object {
+        /** Short, so that words appear one by one; the recognizer spaces its own work. */
+        const val PARTIAL_EVERY_MS = 150L
     }
 }

@@ -634,6 +634,7 @@
     <string name="ai_err_too_long">Чат слишком длинный для этой модели. Начните новый или сократите сообщение.</string>
     <string name="ai_err_model">Этой модели на компьютере больше нет. Выберите другую: нажмите на название чата.</string>
     <string name="ai_err_timed_out">ИИ слишком долго не отвечал. Попробуйте ещё раз.</string>
+    <string name="ai_err_no_internet">Vynkor на компьютере или сервере не может выйти в интернет. Проверьте там подключение.</string>
     <string name="ai_err_provider">Сервис ИИ сейчас не работает. Попробуйте позже.</string>
     <string name="error_details">Подробнее</string>
     <string name="answer_cut">Ответ обрезан: он слишком длинный. Напишите «продолжай», чтобы получить остальное.</string>

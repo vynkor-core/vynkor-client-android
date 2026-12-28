@@ -633,6 +633,7 @@
     <string name="ai_err_too_long">This chat is too long for the model. Start a new one or shorten the message.</string>
     <string name="ai_err_model">The computer does not have this model any more. Pick another one: tap the chat\'s name.</string>
     <string name="ai_err_timed_out">The AI took too long to answer. Try again.</string>
+    <string name="ai_err_no_internet">Vynkor on your computer or server cannot reach the internet. Check its connection.</string>
     <string name="ai_err_provider">The AI service is not working right now. Try again later.</string>
     <string name="error_details">Details</string>
     <string name="answer_cut">The answer was cut off: it is too long. Write “continue” to get the rest.</string>

@@ -98,9 +98,9 @@ internal class ChatCompletion(
     }
 
     private fun askModel(agent: Agent, active: HostProfile, target: Chat, loop: ToolLoop, phone: PhoneTools?): String {
-        val system = listOfNotNull(phone?.prompt(), buildContextBlock(active.id, target))
+        val system = listOfNotNull(phone?.prompt() ?: PhoneTools.BRIEF, buildContextBlock(active.id, target))
         val messages = history(target, pictures = true).let {
-            if (system.isEmpty()) it else listOf(CloudChat.message("system", system.joinToString("\n\n"))) + it
+            listOf(CloudChat.message("system", system.joinToString("\n\n"))) + it
         }
         val profile = active.copy(aiModel = active.hostModel(hostModels()))
         // CD-03: streamed — text shows up as it is generated, and Stop ends

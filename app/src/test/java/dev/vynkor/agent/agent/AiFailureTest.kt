@@ -16,6 +16,7 @@ class AiFailureTest {
             "model 'llama9' not found" to AiFailure.Model,
             "no reply from host for 60s" to AiFailure.TimedOut,
             "HTTP 503 Service Unavailable" to AiFailure.Provider,
+            "network plugin error: failed to resolve host vynkor.win: failed to lookup address information" to AiFailure.NoInternet,
             "something else 14290" to AiFailure.Unknown,
         ).forEach { (raw, expected) -> assertEquals(raw, expected, AiFailure.classify(raw)) }
     }
