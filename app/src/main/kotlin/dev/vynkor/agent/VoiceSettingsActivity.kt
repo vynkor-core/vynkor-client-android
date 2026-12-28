@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.AppPrefs
-import dev.vynkor.agent.agent.PhoneSpeaker
 import dev.vynkor.agent.agent.PhoneVoice
 import dev.vynkor.agent.agent.PhoneVoices
 import dev.vynkor.agent.agent.SpeechModel
@@ -37,6 +36,7 @@ class VoiceSettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
         applyInsetPadding()
 
+        awaited = PhoneVoice.byId(savedInstanceState?.getString(KEY_AWAITED))
         binding.back.setOnClickListener { finish() }
         binding.rowSttSource.bind(R.drawable.ic_mic, R.string.voice_source_stt) { pickSource(VoiceRole.RECOGNIZE) }
         binding.rowTtsSource.bind(R.drawable.ic_volume, R.string.voice_source_tts) { pickSource(VoiceRole.SPEAK) }
@@ -52,7 +52,7 @@ class VoiceSettingsActivity : AppCompatActivity() {
         binding.rowVoice.bind(R.drawable.ic_mic, R.string.voice_row) { pickVoice() }
         binding.rowVoiceModel.bind(R.drawable.ic_file, R.string.voice_model_row) { onVoiceModel() }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { PhoneVoices.state.collect { showVoice() } }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { PhoneVoices.state.collect { onVoiceState() } }
         }
         binding.rowTtsSetup.bind(R.drawable.ic_tune, R.string.voice_setup_tts) {
             VoiceStore.ttsProvider(this)?.let { edit(it, VoiceRole.SPEAK) }
@@ -73,10 +73,18 @@ class VoiceSettingsActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        sample?.stop()
+        picker?.quiet()
     }
 
-    private var sample: PhoneSpeaker? = null
+    override fun onDestroy() {
+        picker?.dismiss()
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_AWAITED, awaited?.id)
+    }
 
     /** The voice on the phone in use now: null when Android or a provider reads. */
     private fun voice(): PhoneVoice? = if (VoiceStore.ttsProvider(this) == null) VoiceStore.phoneVoice(this) else null
@@ -102,39 +110,41 @@ class VoiceSettingsActivity : AppCompatActivity() {
 
     private fun voiceLabel(voice: PhoneVoice) = "${getString(voice.title)} · ${getString(voice.about)}"
 
-    private fun pickVoice() {
-        val voices = PhoneVoice.entries
-        val labels = voices.map {
-            if (PhoneVoices.installed(this, it)) getString(R.string.speech_lang_ready_fmt, voiceLabel(it)) else voiceLabel(it)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.voice_row)
-            .setSingleChoiceItems(labels.toTypedArray(), voices.indexOf(voice())) { dialog, which ->
-                dialog.dismiss()
-                VoiceStore.setPhoneVoice(this, voices[which])
-                select(VoiceRole.SPEAK, null)
-                tryVoice(voices[which])
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+    /** The voice being downloaded to be used; it is chosen only once it is on the phone. */
+    private var awaited: PhoneVoice? = null
+
+    private var picker: VoicePicker? = null
+
+    private fun pickVoice(selected: PhoneVoice? = voice(), downloaded: Boolean = false) {
+        picker?.dismiss()
+        picker = VoicePicker(this, selected, downloaded) { if (PhoneVoices.installed(this, it)) use(it) else fetch(it) }
+            .also { it.show() }
     }
 
-    /** Downloads the voice if needed and lets it introduce itself. */
-    private fun tryVoice(voice: PhoneVoice) {
+    private fun use(voice: PhoneVoice) {
+        VoiceStore.setPhoneVoice(this, voice)
+        select(VoiceRole.SPEAK, null)
+    }
+
+    private fun fetch(voice: PhoneVoice) {
+        awaited = voice
         lifecycleScope.launch {
-            val ready = ensureVoice(voice)
-            showVoice()
-            if (!ready || voice() != voice || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
-            val text = getString(if (voice == PhoneVoice.DMITRI) R.string.voice_hello_russian else R.string.voice_hello, getString(voice.title))
-            val lang = voice.langOf(text, resources.configuration.locales[0].language) ?: return@launch
-            sample?.stop()
-            sample = PhoneSpeaker(this@VoiceSettingsActivity, lifecycleScope, voice, onDone = {}).also { it.speak(text, lang) }
+            // a hidden download goes on, and [onVoiceState] still waits for it
+            if (!ensureVoice(voice) && !PhoneVoices.downloading(voice)) awaited = null
         }
+    }
+
+    private fun onVoiceState() {
+        showVoice()
+        val voice = awaited?.takeIf { PhoneVoices.installed(this, it) } ?: return
+        awaited = null
+        use(voice)
+        pickVoice(voice, downloaded = true)
     }
 
     private fun onVoiceModel() {
         val voice = voice() ?: return
-        if (!PhoneVoices.installed(this, voice)) return tryVoice(voice)
+        if (!PhoneVoices.installed(this, voice)) return fetch(voice)
         val shared = PhoneVoice.entries.filter { it.pack == voice.pack }.joinToString { getString(it.title) }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.voice_delete_title)
@@ -143,7 +153,6 @@ class VoiceSettingsActivity : AppCompatActivity() {
                 Formatter.formatShortFileSize(this, PhoneVoices.pack(this, voice).unpacked),
             ))
             .setPositiveButton(R.string.speech_model_delete) { _, _ ->
-                sample?.stop()
                 PhoneVoices.delete(this, voice)
                 showVoice()
             }
@@ -282,4 +291,8 @@ class VoiceSettingsActivity : AppCompatActivity() {
 
     private fun edit(provider: VoiceProvider, role: VoiceRole) =
         startActivity(VoiceProviderActivity.intent(this, provider, role))
+
+    private companion object {
+        const val KEY_AWAITED = "awaited_voice"
+    }
 }

@@ -751,6 +751,13 @@
     <string name="voice_download_failed">Could not download the voice</string>
     <string name="voice_delete_title">Delete the voice?</string>
     <string name="voice_delete_body">%1$s. Frees %2$s. Replies will be read by Android.</string>
-    <string name="voice_hello">Hi, I am %1$s. I will read the answers to you.</string>
-    <string name="voice_hello_russian" translatable="false">Привет, я Дмитрий. Буду читать вам ответы.</string>
+    <string name="voice_pick_title">Choose a voice</string>
+    <string name="voice_pick_hint">Tap ▶ to listen. The recordings need internet, the voice itself does not.</string>
+    <string name="voice_pick_ready">The voice is on the phone. Listen, compare and choose.</string>
+    <string name="voice_listen_fmt">Listen: %1$s</string>
+    <string name="voice_listen_stop_fmt">Stop: %1$s</string>
+    <string name="voice_choose">Choose</string>
+    <string name="voice_download_choose_fmt">Download · %1$s</string>
+    <string name="voice_sample_failed">Could not play the recording. Check the internet.</string>
+    <string name="voice_selected">Selected</string>
 </resources>

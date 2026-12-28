@@ -78,18 +78,20 @@ internal object SpokenLang {
     }
 }
 
-/** One archive with everything a voice needs, `assets/voices.json`, made by scripts/publish-tts-voices.sh. */
-internal data class VoicePack(val id: String, val name: String, val file: RemoteFile, val unpacked: Long) {
+/** One archive with everything a voice needs. */
+internal data class VoicePack(val id: String, val name: String, val file: RemoteFile, val unpacked: Long)
+
+/** `assets/voices.json`, made by scripts/publish-tts-voices.sh: the packs, and short recordings to choose by. */
+internal class VoiceCatalog(val packs: List<VoicePack>, val samples: Map<String, RemoteFile>) {
     companion object {
-        fun parse(json: String): List<VoicePack> {
-            val packs = JSONObject(json).getJSONArray("packs")
-            return (0 until packs.length()).map { packs.getJSONObject(it) }.map {
-                VoicePack(
-                    it.getString("id"), it.getString("name"),
-                    RemoteFile(it.getString("url"), it.getLong("size"), it.getString("sha256")),
-                    it.getLong("unpacked"),
-                )
-            }
+        fun parse(json: String): VoiceCatalog {
+            fun list(root: JSONObject, key: String) = root.getJSONArray(key).let { a -> (0 until a.length()).map(a::getJSONObject) }
+            fun file(o: JSONObject) = RemoteFile(o.getString("url"), o.getLong("size"), o.getString("sha256"))
+            val root = JSONObject(json)
+            return VoiceCatalog(
+                list(root, "packs").map { VoicePack(it.getString("id"), it.getString("name"), file(it), it.getLong("unpacked")) },
+                list(root, "samples").associate { it.getString("name") to file(it) },
+            )
         }
     }
 }
@@ -108,16 +110,29 @@ internal object PhoneVoices {
     private var loading: String? = null
 
     @Volatile
-    private var packs: List<VoicePack>? = null
+    private var known: VoiceCatalog? = null
 
     /** Too slow on 32-bit phones; their APK comes without the library. */
     val supported: Boolean get() = Process.is64Bit()
 
-    fun pack(context: Context, voice: PhoneVoice): VoicePack {
-        val known = packs ?: VoicePack.parse(
-            context.assets.open("voices.json").bufferedReader().use { it.readText() },
-        ).also { packs = it }
-        return known.first { it.name == voice.pack }
+    private fun catalog(context: Context): VoiceCatalog = known ?: VoiceCatalog.parse(
+        context.assets.open("voices.json").bufferedReader().use { it.readText() },
+    ).also { known = it }
+
+    fun pack(context: Context, voice: PhoneVoice): VoicePack = catalog(context).packs.first { it.name == voice.pack }
+
+    /** How [voice] sounds: in Russian for [lang] "ru", else in English where it can. */
+    fun sample(context: Context, voice: PhoneVoice, lang: String): RemoteFile {
+        val samples = catalog(context).samples
+        return samples["${voice.id}-$lang"] ?: samples["${voice.id}-en"] ?: samples.getValue("${voice.id}-ru")
+    }
+
+    /** Downloads the recording once; it stays in the cache. */
+    suspend fun sampleFile(context: Context, voice: PhoneVoice, lang: String): File {
+        val remote = sample(context, voice, lang)
+        val file = File(File(context.cacheDir, "voice-samples"), remote.url.substringAfterLast('/'))
+        if (file.length() != remote.size) Downloader.fetch(remote, file)
+        return file
     }
 
     private fun root(context: Context) = File(context.filesDir, DIR)

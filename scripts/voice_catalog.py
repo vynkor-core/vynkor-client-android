@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Packs the voices the app reads aloud with (PhoneVoices.kt).
 
-voice_catalog.py build FROM TO    FROM/<pack>/ -> TO/<pack>.zip, and the list as JSON
-voice_catalog.py uploads TO       "local file<TAB>path under android/tts/" for each zip in TO
+voice_catalog.py build FROM TO SAMPLES    FROM/<pack>/ -> TO/<pack>.zip, and the list as JSON
+voice_catalog.py uploads TO SAMPLES       "local file<TAB>path under android/tts/" for each file
 """
 import hashlib
 import json
@@ -34,15 +34,31 @@ def pack(source, target):
             "sha256": hashlib.sha256(data).hexdigest(), "unpacked": sum(p.stat().st_size for p in files)}
 
 
+def samples(source):
+    files = sorted(source.glob("*.ogg"))
+    if not files:
+        sys.exit(f"no samples in {source}")
+    return files
+
+
+def sample(path):
+    data = path.read_bytes()
+    return {"name": path.stem, "url": f"{BASE}samples/{folder(path)}.ogg", "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest()}
+
+
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "build":
-        source, target = map(pathlib.Path, sys.argv[2:])
+    if len(sys.argv) == 5 and sys.argv[1] == "build":
+        source, target, sounds = map(pathlib.Path, sys.argv[2:])
         target.mkdir(parents=True, exist_ok=True)
-        print(json.dumps({"packs": [pack(source / n, target / f"{n}.zip") for n in PACKS]}, indent=2))
-    elif len(sys.argv) == 3 and sys.argv[1] == "uploads":
+        print(json.dumps({"packs": [pack(source / n, target / f"{n}.zip") for n in PACKS],
+                          "samples": [sample(p) for p in samples(sounds)]}, indent=2))
+    elif len(sys.argv) == 4 and sys.argv[1] == "uploads":
         for name in PACKS:
             path = pathlib.Path(sys.argv[2]) / f"{name}.zip"
             print(f"{path}\t{folder(path)}/voice.zip")
+        for path in samples(pathlib.Path(sys.argv[3])):
+            print(f"{path}\tsamples/{folder(path)}.ogg")
     else:
         sys.exit(__doc__)
 
