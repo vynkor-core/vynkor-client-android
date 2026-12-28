@@ -88,6 +88,7 @@ internal class HomeTalk(
             ChatRequests.partial.collect { partial ->
                 if (partial == null || partial.chatId != chat.id || stage != Stage.THINKING) return@collect
                 answer = partial.text
+                if (spoken && resumed()) speaker.follow(partial.text)
                 onChange()
             }
         }
@@ -168,6 +169,7 @@ internal class HomeTalk(
     private fun request(profile: String, chatId: String, call: () -> Reply) {
         answer = ""
         failed = false
+        if (spoken) speaker.expect()
         change(Stage.THINKING)
         if (!ChatRequests.start(activity, profile, chatId, activity.getString(R.string.ai_error), call)) {
             show(activity.getString(R.string.home_busy), error = true)
@@ -179,14 +181,18 @@ internal class HomeTalk(
             is Reply.Text -> {
                 keep(ChatMessage("assistant", reply.content))
                 show(reply.content, error = false)
-                if (spoken && resumed() && speaker.speak(reply.content)) change(Stage.SPEAKING)
+                if (!spoken || !resumed()) speaker.stop()
+                else if (speaker.complete(reply.content)) change(Stage.SPEAKING)
             }
             is Reply.Error -> {
+                speaker.stop()
                 keep(ChatMessage("error", reply.message, details = reply.details))
                 show(reply.message, error = true)
             }
-            is Reply.Confirm ->
+            is Reply.Confirm -> {
+                speaker.stop()
                 if (resumed()) approvals.showPending() else ChatAlerts.approvalNeeded(activity, chat.id)
+            }
         }
     }
 
@@ -195,6 +201,7 @@ internal class HomeTalk(
             approvals.showPending()
             return
         }
+        speaker.stop()
         ChatRequests.abort()
         if (answer.isNotBlank()) keep(ChatMessage("assistant", answer))
         settle()
@@ -222,7 +229,10 @@ internal class HomeTalk(
     private fun onPhase(phase: DictationController.Phase) {
         when (phase) {
             DictationController.Phase.PREPARING -> change(Stage.PREPARING)
-            DictationController.Phase.LISTENING -> change(Stage.LISTENING)
+            DictationController.Phase.LISTENING -> {
+                change(Stage.LISTENING)
+                speaker.warm()
+            }
             DictationController.Phase.RECOGNIZING -> change(Stage.RECOGNIZING)
             DictationController.Phase.READY -> {
                 spoken = true
@@ -237,6 +247,8 @@ internal class HomeTalk(
 
     /** Hands-free mode: the answer was read, so it is the user's turn. */
     private fun onSpoken() {
+        // the sound broke off while the answer is still being written
+        if (stage == Stage.THINKING) return
         settle()
         if (AppPrefs.convMode(activity) && resumed() && AppLock.unlocked && obstacle() == null) listen()
     }
@@ -299,6 +311,8 @@ internal class HomeTalk(
         if (stage == Stage.SPEAKING) {
             speaker.stop()
             settle()
+        } else {
+            speaker.stop()
         }
     }
 
