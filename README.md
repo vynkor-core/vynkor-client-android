@@ -73,7 +73,8 @@ export VYNKOR_RELEASE_KEY_ALIAS=… VYNKOR_RELEASE_KEY_PASS=…
 
 `source ~/keys/vynkor/signing.env` (the maintainer's key, never in git), raise
 `versionCode` and `versionName`, run `:app:assembleRelease`, then
-`scripts/publish-r2.sh` with the `R2_*` variables. It refuses APKs signed with
+`scripts/publish-r2.sh` with the `R2_*` variables
+([where they are kept](docs/PUBLISHING.md)). It refuses APKs signed with
 another key and versions already published. Losing the key means installed apps
 can never be updated: keep a copy off the machine.
 
@@ -89,7 +90,8 @@ A higher `versionCode` is what makes a release an update.
 The speech models (about 40 MB per group of languages) are not in the APK. The
 app downloads the one for the chosen language on the first dictation. It learns
 what exists from `android/stt/v10/models.json`, so a new language needs no app
-update; `scripts/publish-stt-model.sh` makes that list and uploads the models.
+update; `scripts/publish-stt-model.sh` makes that list and uploads the models
+([steps](docs/PUBLISHING.md)).
 
 To try updates on an emulator, build two debug APKs with
 `-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
