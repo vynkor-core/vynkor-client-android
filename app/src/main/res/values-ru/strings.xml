@@ -49,12 +49,10 @@
 
     <string name="chats_title">Чаты</string>
     <string name="projects_title">Проекты</string>
-    <string name="projects_count_fmt">%1$d</string>
     <string name="project_chats_empty">В этом проекте пока нет чатов.</string>
     <string name="search_chats_hint">Поиск по чатам</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="no_search_results">Ничего не найдено</string>
-    <string name="pin_chat">Закрепить сверху</string>
     <string name="unpin_chat">Открепить</string>
     <string name="edit_message">Изменить</string>
     <string name="delete_message">Удалить</string>
@@ -115,7 +113,7 @@
     <string name="copy_message">Копировать сообщение</string>
     <string name="speak_message">Прочитать вслух</string>
     <string name="stop_speak">Остановить чтение</string>
-    <string name="message_fork">Создать ветку в новом чате</string>
+    <string name="message_fork">Продолжить в новом чате</string>
     <string name="coming_soon">Скоро</string>
     <string name="fork_created">Ветка создана</string>
     <string name="tts_playing">Озвучиваю…</string>
@@ -257,10 +255,7 @@
 
     <!-- Chat attachments -->
     <string name="attach_button">Прикрепить файл</string>
-    <string name="attach_photo">Фото или видео</string>
-    <string name="attach_camera_photo">Сделать фото</string>
     <string name="camera_capture_failed">Не удалось запустить камеру</string>
-    <string name="attach_file">Любой файл</string>
     <string name="attachment_image_desc">Вложение-изображение %1$s</string>
     <string name="attachment_video_badge">Видео</string>
     <string name="attachment_open">Открыть вложение</string>
@@ -763,4 +758,26 @@
     <string name="voice_download_choose_fmt">Скачать · %1$s</string>
     <string name="voice_sample_failed">Не удалось включить образец. Проверьте интернет.</string>
     <string name="voice_selected">Выбран</string>
+
+    <!-- Menus of the chats -->
+    <string name="action_copy">Копировать</string>
+    <string name="action_speak">Вслух</string>
+    <string name="action_share">Отправить</string>
+    <string name="action_select_text">Выделить текст</string>
+    <string name="action_copy_all">Копировать всё</string>
+    <string name="action_pin">Закрепить</string>
+    <string name="action_name">Имя</string>
+    <string name="action_delete_chat">Удалить чат</string>
+    <string name="action_camera">Камера</string>
+    <string name="action_gallery">Галерея</string>
+    <string name="action_file">Файл</string>
+    <string name="chats_all">Все</string>
+    <string name="chats_pinned">Закреплённые</string>
+    <string name="approval_history_short">Запросы</string>
+    <plurals name="chat_about_fmt">
+        <item quantity="one">%1$d сообщение · %2$s</item>
+        <item quantity="few">%1$d сообщения · %2$s</item>
+        <item quantity="many">%1$d сообщений · %2$s</item>
+        <item quantity="other">%1$d сообщения · %2$s</item>
+    </plurals>
 </resources>

@@ -3,9 +3,11 @@ package dev.vynkor.agent
 import android.content.Context
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.format.DateUtils
 import android.text.style.BackgroundColorSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -34,13 +36,13 @@ sealed class DrawerItem {
 
         /**
          * Flat display list with header rows inserted whenever the day label
-         * changes; [rows] must already be sorted newest-first.
+         * changes; [rows] must already be sorted, the pinned first, then newest-first.
          */
-        fun build(rows: List<ChatRow>, dayLabel: (Long) -> String): List<DrawerItem> {
+        fun build(rows: List<ChatRow>, pinnedLabel: String, dayLabel: (Long) -> String): List<DrawerItem> {
             val items = mutableListOf<DrawerItem>()
             var lastLabel: String? = null
             rows.forEach { row ->
-                val label = dayLabel(row.chat.updatedAt)
+                val label = if (row.chat.pinned) pinnedLabel else dayLabel(row.chat.updatedAt)
                 if (label != lastLabel) {
                     items += Header(label)
                     lastLabel = label
@@ -87,16 +89,16 @@ class ChatListAdapter(
 
     private var contextRef: Context? = null
 
-    fun submit(list: List<Chat>, query: String? = null, selectedId: String? = null) {
+    fun submit(list: List<Chat>, query: String? = null, selectedId: String? = null, onShown: (() -> Unit)? = null) {
         val rows = list.map { ChatRow(it, query, it.id == selectedId) }
-        submitList(buildList(rows, query))
+        submitList(buildList(rows, query)) { onShown?.invoke() }
     }
 
     private fun buildList(rows: List<ChatRow>, query: String?): List<DrawerItem> {
         val ctx = contextRef
         if (ctx == null || !query.isNullOrBlank()) return rows.map { DrawerItem.ChatEntry(it) }
         val fmt = java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault())
-        return DrawerItem.build(rows) { ts ->
+        return DrawerItem.build(rows, ctx.getString(R.string.chats_pinned)) { ts ->
             when (DrawerItem.bucketDay(ts)) {
                 0 -> ctx.getString(R.string.day_today)
                 1 -> ctx.getString(R.string.day_yesterday)
@@ -174,6 +176,8 @@ class ChatListAdapter(
                 } else {
                     snippet(chat, q)?.let { highlighted(it, q, highlightColor) } ?: ""
                 }
+            binding.chatTime.text = time(chat.updatedAt)
+            binding.chatPin.isVisible = chat.pinned
             binding.chatPreview.visibility =
                 if (binding.chatPreview.text.isNotBlank()) android.view.View.VISIBLE else android.view.View.GONE
             itemView.setOnClickListener { onOpen(chat, firstMatchId(row)) }
@@ -182,6 +186,13 @@ class ChatListAdapter(
                 true
             }
         }
+    }
+
+    /** The time for today, else the day. */
+    private fun time(at: Long): String {
+        val today = DrawerItem.bucketDay(at) == 0
+        val flags = if (today) DateUtils.FORMAT_SHOW_TIME else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL
+        return DateUtils.formatDateTime(contextRef, at, flags)
     }
 
     companion object {

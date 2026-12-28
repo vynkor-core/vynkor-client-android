@@ -3,11 +3,12 @@ package dev.vynkor.agent
 import android.content.Intent
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.agent.Chat
 import dev.vynkor.agent.agent.ChatStore
 import dev.vynkor.agent.agent.HostProfile
@@ -32,9 +33,6 @@ internal class ChatDrawer(
     var searchQuery: String = ""
         private set
 
-    /** Projects section fold state survives restarts. */
-    private var projectsExpanded: Boolean = AppPrefs.projectsExpanded(activity)
-
     private val adapter = ChatListAdapter(
         onOpen = onOpen,
         onLongPress = { library.showChatMenu(it) },
@@ -42,7 +40,8 @@ internal class ChatDrawer(
 
     init {
         binding.addProject.setOnClickListener { library.showNewProjectDialog() }
-        binding.projectsHeader.setOnClickListener { toggleProjects() }
+        binding.drawerSections.setOnCheckedStateChangeListener { _, _ -> showSection() }
+        binding.searchToggle.setOnClickListener { toggleSearch() }
         val chats = binding.drawerChats
         chats.layoutManager = LinearLayoutManager(activity)
         chats.adapter = adapter
@@ -65,8 +64,34 @@ internal class ChatDrawer(
 
     /** The text watcher refreshes the list with [query]. */
     fun search(query: String) {
+        binding.drawerSearchLayout.isVisible = query.isNotEmpty()
         binding.drawerSearch.setText(query)
         binding.drawerSearch.setSelection(query.length)
+    }
+
+    private fun toggleSearch() {
+        val open = !binding.drawerSearchLayout.isVisible
+        if (!open) {
+            search("")
+            WindowCompat.getInsetsController(activity.window, binding.drawerSearch).hide(WindowInsetsCompat.Type.ime())
+            return
+        }
+        // the search is in the chats
+        binding.sectionChats.isChecked = true
+        binding.drawerSearchLayout.isVisible = true
+        binding.drawerSearch.requestFocus()
+        WindowCompat.getInsetsController(activity.window, binding.drawerSearch).show(WindowInsetsCompat.Type.ime())
+    }
+
+    private fun showSection() {
+        val projects = binding.sectionProjects.isChecked
+        if (projects && binding.drawerSearchLayout.isVisible) search("")
+        binding.projectsPane.isVisible = projects
+        binding.drawerChats.isVisible = !projects
+        val shown = if (projects) binding.projectsPane else binding.drawerChats
+        shown.alpha = 0f
+        shown.animate().alpha(1f).setDuration(180).start()
+        refresh()
     }
 
     fun refresh() {
@@ -90,8 +115,12 @@ internal class ChatDrawer(
                 else -> R.string.chat_history_empty
             },
         )
-        binding.searchEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        adapter.submit(filtered, query = query.ifEmpty { null }, selectedId = openChatId())
+        binding.searchEmpty.visibility = if (filtered.isEmpty() && binding.drawerChats.isVisible) View.VISIBLE else View.GONE
+        // a chat just pinned goes above the first row: a list at its top stays there
+        val atTop = !binding.drawerChats.canScrollVertically(-1)
+        adapter.submit(filtered, query = query.ifEmpty { null }, selectedId = openChatId()) {
+            if (atTop) binding.drawerChats.scrollToPosition(0)
+        }
     }
 
     /**
@@ -128,28 +157,16 @@ internal class ChatDrawer(
             .show()
     }
 
-    fun expandProjects() {
-        projectsExpanded = true
-        AppPrefs.setProjectsExpanded(activity, true)
-    }
-
-    private fun toggleProjects() {
-        projectsExpanded = !projectsExpanded
-        AppPrefs.setProjectsExpanded(activity, projectsExpanded)
-        renderProjectRows()
+    fun showProjects() {
+        binding.sectionProjects.isChecked = true
     }
 
     private fun renderProjectRows() {
         val active = profile()
         val projects = if (active == null) emptyList() else ProjectStore.list(activity, active.id)
         val inflater = activity.layoutInflater
-        binding.projectsTitle.text = activity.getString(R.string.projects_title)
-        binding.projectsCount.text = if (projects.isEmpty()) "" else activity.getString(
-            R.string.projects_count_fmt,
-            projects.size,
-        )
-        binding.projectsArrow.animate().rotation(if (projectsExpanded) 180f else 0f).setDuration(150).start()
-        binding.projectRows.visibility = if (projectsExpanded) View.VISIBLE else View.GONE
+        val title = activity.getString(R.string.projects_title)
+        binding.sectionProjects.text = if (projects.isEmpty()) title else "$title ${projects.size}"
         binding.projectRows.removeAllViews()
         projects.forEach { project ->
             val row = ItemProjectRowBinding.inflate(inflater, binding.projectRows, false)

@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -42,6 +43,7 @@ internal class VoicePicker(
         for (voice in PhoneVoice.entries) {
             val row = ItemVoiceBinding.inflate(activity.layoutInflater, content.voicesList, true)
             row.voiceName.setText(voice.title)
+            row.voiceBars.setImageDrawable(SoundBarsDrawable(activity))
             val about = activity.getString(voice.about)
             row.voiceAbout.text =
                 if (PhoneVoices.installed(activity, voice)) activity.getString(R.string.speech_lang_ready_fmt, about) else about
@@ -109,6 +111,7 @@ internal class VoicePicker(
         next.setDataSource(file.path)
         next.prepare()
         next.start()
+        refresh()
     }
 
     private fun failed() {
@@ -123,6 +126,8 @@ internal class VoicePicker(
             row.voiceRadio.isChecked = voice == choice
             row.root.isSelected = voice == choice
             ViewCompat.setStateDescription(row.root, if (voice == choice) activity.getString(R.string.voice_selected) else null)
+            // only while it sounds, not while it loads
+            row.voiceBars.isVisible = voice == playing && player != null
             row.voicePlay.setIconResource(if (voice == playing) R.drawable.ic_stop else R.drawable.ic_play)
             row.voicePlay.contentDescription =
                 activity.getString(if (voice == playing) R.string.voice_listen_stop_fmt else R.string.voice_listen_fmt, name)

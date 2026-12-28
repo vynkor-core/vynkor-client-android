@@ -8,4 +8,4 @@
     android:paddingEnd="16dp"
     android:paddingBottom="4dp"
     android:textAppearance="?attr/textAppearanceLabelMedium"
-    android:textColor="?attr/colorOnSurfaceVariant" />
+    android:textColor="?attr/colorPrimary" />

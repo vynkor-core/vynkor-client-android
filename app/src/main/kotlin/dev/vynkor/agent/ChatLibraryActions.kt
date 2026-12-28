@@ -1,6 +1,7 @@
 package dev.vynkor.agent
 
 import android.content.Intent
+import android.text.format.DateUtils
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -31,35 +32,33 @@ internal class ChatLibraryActions(
     /** Long-press on a project row: files / rename / delete. */
     fun showProjectMenu(project: Project) {
         val active = host.profile ?: return
-        val options = arrayOf(
-            activity.getString(R.string.project_files_menu),
-            activity.getString(R.string.rename_chat),
-            activity.getString(R.string.delete_chat),
-        )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(project.name)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> ProjectFilesActivity.start(activity, active.id, project.id, project.name)
-                    1 -> activity.askText(R.string.rename_project, R.string.project_name_hint, project.name) { name ->
-                        if (name.isNotBlank()) {
-                            ProjectStore.rename(activity, active.id, project.id, name)
-                            host.refreshChatList()
-                        }
+        ActionSheet(activity, project.name)
+            .row(R.drawable.ic_file, R.string.project_files_menu) {
+                ProjectFilesActivity.start(activity, active.id, project.id, project.name)
+            }
+            .row(R.drawable.ic_edit, R.string.rename_chat) {
+                activity.askText(R.string.rename_project, R.string.project_name_hint, project.name) { name ->
+                    if (name.isNotBlank()) {
+                        ProjectStore.rename(activity, active.id, project.id, name)
+                        host.refreshChatList()
                     }
-                    2 -> MaterialAlertDialogBuilder(activity)
-                        .setTitle(R.string.delete_project)
-                        .setMessage(R.string.delete_project_confirm)
-                        .setPositiveButton(R.string.delete_chat) { _, _ ->
-                            ProjectStore.delete(activity, active.id, project.id)
-                            ProjectFilesStore.deleteProjectDir(activity, active.id, project.id)
-                            ChatStore.clearProject(activity, active.id, project.id)
-                            host.refreshChatList()
-                        }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
                 }
             }
+            .danger(R.drawable.ic_delete, R.string.delete_project) { confirmDelete(active, project) }
+            .show()
+    }
+
+    private fun confirmDelete(active: HostProfile, project: Project) {
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.delete_project)
+            .setMessage(R.string.delete_project_confirm)
+            .setPositiveButton(R.string.delete_chat) { _, _ ->
+                ProjectStore.delete(activity, active.id, project.id)
+                ProjectFilesStore.deleteProjectDir(activity, active.id, project.id)
+                ChatStore.clearProject(activity, active.id, project.id)
+                host.refreshChatList()
+            }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -74,26 +73,19 @@ internal class ChatLibraryActions(
     }
 
     fun showChatMenu(target: Chat) {
-        val options = arrayOf(
-            activity.getString(if (target.pinned) R.string.unpin_chat else R.string.pin_chat),
-            activity.getString(R.string.rename_chat),
-            activity.getString(R.string.chat_duplicate),
-            activity.getString(R.string.move_to_project),
-            activity.getString(R.string.export_chat),
-            activity.getString(R.string.delete_chat),
+        val project = host.profile?.let { ProjectStore.list(activity, it.id) }.orEmpty().firstOrNull { it.id == target.projectId }
+        val count = target.messages.size
+        val about = activity.resources.getQuantityString(
+            R.plurals.chat_about_fmt, count, count,
+            DateUtils.formatDateTime(activity, target.updatedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME),
         )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(target.title.ifBlank { activity.getString(R.string.new_chat) })
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> togglePin(target)
-                    1 -> renameChat(target)
-                    2 -> duplicateChat(target)
-                    3 -> moveToProjectDialog(target)
-                    4 -> exportChat(target)
-                    5 -> confirmDelete(target)
-                }
-            }
+        ActionSheet(activity, target.title.ifBlank { activity.getString(R.string.new_chat) }, about.takeIf { count > 0 })
+            .quick(R.drawable.ic_pin, if (target.pinned) R.string.unpin_chat else R.string.action_pin) { togglePin(target) }
+            .quick(R.drawable.ic_edit, R.string.action_name) { renameChat(target) }
+            .quick(R.drawable.ic_share, R.string.action_share) { exportChat(target) }
+            .row(R.drawable.ic_folder, R.string.move_to_project, project?.name) { moveToProjectDialog(target) }
+            .row(R.drawable.ic_copy, R.string.chat_duplicate) { duplicateChat(target) }
+            .danger(R.drawable.ic_delete, R.string.action_delete_chat) { confirmDelete(target) }
             .show()
     }
 
