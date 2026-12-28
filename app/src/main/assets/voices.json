@@ -16,5 +16,61 @@
       "sha256": "d418c57cd901f1fc89e0708d845f3d2ce42eed3b2683691ffe2ab38a76758a14",
       "unpacked": 72571550
     }
+  ],
+  "samples": [
+    {
+      "name": "anna-en",
+      "url": "https://dl.vynkor.win/android/tts/samples/anna-en-fb782bc0.ogg",
+      "size": 25060,
+      "sha256": "fb782bc0e8c7989ac8833bbe85ea6f3afb52c25e1acf7678ba3bc5a19092f054"
+    },
+    {
+      "name": "anna-ru",
+      "url": "https://dl.vynkor.win/android/tts/samples/anna-ru-82f475f8.ogg",
+      "size": 27106,
+      "sha256": "82f475f897135dc606590494cadecf29003cb5f9d5fd70223b6c0ac84b08a88b"
+    },
+    {
+      "name": "dmitri-ru",
+      "url": "https://dl.vynkor.win/android/tts/samples/dmitri-ru-457b289b.ogg",
+      "size": 19703,
+      "sha256": "457b289b763d4191f7e93538658140e50d732a37df656ded069918b99594cfdb"
+    },
+    {
+      "name": "leo-en",
+      "url": "https://dl.vynkor.win/android/tts/samples/leo-en-86b4e437.ogg",
+      "size": 24369,
+      "sha256": "86b4e437f02f41f708cb3b2d4581232bccc8fc68fe7c45ef8685990208a6b84d"
+    },
+    {
+      "name": "leo-ru",
+      "url": "https://dl.vynkor.win/android/tts/samples/leo-ru-9400c107.ogg",
+      "size": 26149,
+      "sha256": "9400c107b2809801a4280e75f06186c19008ff5ac3dcd6fa4e45ea96a833191e"
+    },
+    {
+      "name": "maria-en",
+      "url": "https://dl.vynkor.win/android/tts/samples/maria-en-f1585d6e.ogg",
+      "size": 24940,
+      "sha256": "f1585d6e060cf88c7f40b76b32076de3a1d6f8fb950deb5366b6d18a06ae96a7"
+    },
+    {
+      "name": "maria-ru",
+      "url": "https://dl.vynkor.win/android/tts/samples/maria-ru-df2c74f1.ogg",
+      "size": 26124,
+      "sha256": "df2c74f14bd9963a9b3b4af162a39ffb842625db3487b6759a5b4d232b715d83"
+    },
+    {
+      "name": "mark-en",
+      "url": "https://dl.vynkor.win/android/tts/samples/mark-en-b3776182.ogg",
+      "size": 25791,
+      "sha256": "b37761825811937f5cd95b24969097ab2016a51f831d62dea12badb8a7dd559d"
+    },
+    {
+      "name": "mark-ru",
+      "url": "https://dl.vynkor.win/android/tts/samples/mark-ru-4be4b314.ogg",
+      "size": 27385,
+      "sha256": "4be4b314704acb9085f9bcebf9a6ef900ec832a2c18dff43f1fc060a72175418"
+    }
   ]
 }

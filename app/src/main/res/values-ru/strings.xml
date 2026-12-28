@@ -754,5 +754,13 @@
     <string name="voice_download_failed">Не удалось скачать голос</string>
     <string name="voice_delete_title">Удалить голос?</string>
     <string name="voice_delete_body">%1$s. Освободится %2$s. Ответы будет читать Android.</string>
-    <string name="voice_hello">Привет, меня зовут %1$s. Я буду читать вам ответы.</string>
+    <string name="voice_pick_title">Выберите голос</string>
+    <string name="voice_pick_hint">Нажмите ▶, чтобы послушать. Образцам нужен интернет, самому голосу нет.</string>
+    <string name="voice_pick_ready">Голос на телефоне. Послушайте, сравните и выберите.</string>
+    <string name="voice_listen_fmt">Послушать: %1$s</string>
+    <string name="voice_listen_stop_fmt">Остановить: %1$s</string>
+    <string name="voice_choose">Выбрать</string>
+    <string name="voice_download_choose_fmt">Скачать · %1$s</string>
+    <string name="voice_sample_failed">Не удалось включить образец. Проверьте интернет.</string>
+    <string name="voice_selected">Выбран</string>
 </resources>
