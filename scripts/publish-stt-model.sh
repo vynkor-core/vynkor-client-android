@@ -41,6 +41,7 @@ publish() {
     cmp -s "$fresh" "$asset" || { echo "$asset is not made from $dir; run: $0 catalog" >&2; exit 1; }
     python3 -I scripts/speech_catalog.py uploads "$dir" | while read -r file path; do
         rclone copyto "$file" "$to/$path" --immutable \
+            --s3-upload-cutoff 5M --s3-chunk-size 5M --s3-upload-concurrency 8 \
             --header-upload "Content-Type: application/octet-stream" \
             --header-upload "Cache-Control: public, max-age=31536000, immutable" < /dev/null
     done
