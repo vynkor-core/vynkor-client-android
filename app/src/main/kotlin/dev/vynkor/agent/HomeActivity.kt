@@ -12,6 +12,7 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +59,8 @@ class HomeActivity : AppCompatActivity() {
     private var hostModels: List<AiModel> = emptyList()
     private var shownStage = Stage.IDLE
     private var shownAnswer: Pair<String, Boolean>? = null
+    private val smoothQuestion by lazy { SmoothText(binding.talkQuestion) }
+    private val smoothAnswer by lazy { SmoothText(binding.talkAnswer) }
     private val markdown by lazy {
         Markwon.builder(this)
             .usePlugin(StrikethroughPlugin.create())
@@ -233,12 +236,11 @@ class HomeActivity : AppCompatActivity() {
 
     private fun renderTalk() {
         val stage = talk.stage
+        val before = shownStage
         if (stage != shownStage) {
-            TransitionManager.beginDelayedTransition(
-                binding.homeContent,
-                // the orb resizes itself
-                AutoTransition().setDuration(220).excludeTarget(binding.voice, true),
-            )
+            // one cut off halfway leaves what it was hiding on the screen
+            TransitionManager.endTransitions(binding.homeContent)
+            TransitionManager.beginDelayedTransition(binding.homeContent, AutoTransition().setDuration(220))
             if (AppPrefs.hapticsEnabled(this) && stage in setOf(Stage.LISTENING, Stage.RECOGNIZING)) {
                 binding.voice.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             }
@@ -248,7 +250,6 @@ class HomeActivity : AppCompatActivity() {
         val open = talk.open
         backFromTalk.isEnabled = open
         binding.root.keepScreenOn = open && stage != Stage.ANSWERED
-        binding.voice.compact = open
         binding.voice.mode = when (stage) {
             Stage.IDLE, Stage.ANSWERED -> HomeVoiceButton.Mode.IDLE
             Stage.PREPARING, Stage.RECOGNIZING -> HomeVoiceButton.Mode.WAITING
@@ -262,7 +263,11 @@ class HomeActivity : AppCompatActivity() {
         binding.homeTodaySection.isVisible = !open
         binding.talkPanel.isVisible = open
         binding.talkQuestion.isVisible = talk.question.isNotBlank()
-        binding.talkQuestion.text = talk.question
+        if (binding.talkQuestion.text.toString() != talk.question) {
+            binding.talkQuestion.setText(talk.question, TextView.BufferType.SPANNABLE)
+            // a new question starts from nothing, a dictated one grows
+            if (stage == Stage.PREPARING || talk.question.isEmpty()) smoothQuestion.forget() else smoothQuestion.track(QUESTION)
+        }
         binding.talkAnswer.isVisible = talk.answer.isNotBlank()
         // set only when it changed, so a selection survives a change of stage
         val shown = talk.answer to talk.failed
@@ -270,6 +275,12 @@ class HomeActivity : AppCompatActivity() {
             shownAnswer = shown
             if (talk.failed) binding.talkAnswer.text = talk.answer
             else markdown.setMarkdown(binding.talkAnswer, talk.answer)
+            when {
+                talk.failed || talk.answer.isEmpty() -> smoothAnswer.forget()
+                // an old conversation brought back is simply there
+                stage == Stage.THINKING || before == Stage.THINKING -> smoothAnswer.track(ANSWER)
+                else -> smoothAnswer.show()
+            }
         }
         binding.talkAnswer.setBackgroundResource(if (talk.failed) R.drawable.bubble_error else R.drawable.bg_banner)
         binding.talkOpen.isVisible = stage != Stage.LISTENING && stage != Stage.PREPARING && talk.question.isNotBlank()
@@ -514,5 +525,7 @@ class HomeActivity : AppCompatActivity() {
 
     private companion object {
         const val STATE_CHAT = "home_chat"
+        const val QUESTION = "question"
+        const val ANSWER = "answer"
     }
 }

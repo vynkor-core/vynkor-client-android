@@ -1,8 +1,13 @@
 package dev.vynkor.agent
 
+import android.app.Activity
 import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.CharacterStyle
+import android.text.style.UpdateAppearance
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
@@ -12,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -97,11 +103,39 @@ class ChatAdapterTest {
         val adapter = adapter()
         val row = bindRow(adapter, message)
         adapter.startTyping(message)
-        adapter.stepTyping(message.id, message.content.length - 4)
         val holder = adapter.onCreateViewHolder(FrameLayout(row.context), 0)
         adapter.onBindViewHolder(holder, 0)
-        val text = holder.itemView.findViewById<TextView>(R.id.messageText).text.toString()
-        assertTrue(text, text.startsWith("Title") && !text.contains("#") && !text.contains("*"))
-        assertTrue(text, !text.endsWith("here"))
+        val view = holder.itemView.findViewById<TextView>(R.id.messageText)
+        val text = view.text as Spanned
+        // whole at once for a screen reader, but every word still see-through
+        assertEquals("Title\n\nSome bold words here", text.toString().trim())
+        val paint = TextPaint().apply { alpha = 255 }
+        text.getSpans(text.length - 2, text.length - 1, UpdateAppearance::class.java)
+            .filterIsInstance<CharacterStyle>().forEach { it.updateDrawState(paint) }
+        assertEquals(0, paint.alpha)
+    }
+
+    @Test
+    fun `a growing text hides only its new words and forgets what was sent`() {
+        // animation frames come only to a view on screen
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = TextView(activity).also(activity::setContentView)
+        fun set(text: String) = view.setText(text, TextView.BufferType.SPANNABLE)
+        fun hidden() = (view.text as Spanned).let { t ->
+            t.getSpans(0, t.length, UpdateAppearance::class.java).map { t.substring(t.getSpanStart(it), t.getSpanEnd(it)) }
+        }
+        val smooth = SmoothText(view)
+        set("I said this")
+        smooth.track("a", from = 7)
+        assertEquals(listOf("this"), hidden())
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals(emptyList<String>(), hidden())
+        set("I said this and more")
+        smooth.track("a")
+        assertEquals(listOf("and", "more"), hidden())
+        set("")
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        set("typed later")
+        assertEquals(emptyList<String>(), hidden())
     }
 }

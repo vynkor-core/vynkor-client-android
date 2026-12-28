@@ -132,7 +132,6 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="28dp"
                     android:background="@android:color/transparent"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/home_voice"
                     android:scaleType="center"
                     android:src="@drawable/ic_mic_large"

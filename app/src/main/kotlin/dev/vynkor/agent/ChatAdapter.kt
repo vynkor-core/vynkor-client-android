@@ -15,8 +15,6 @@ import androidx.recyclerview.widget.RecyclerView
 import android.view.View
 import android.widget.FrameLayout
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.view.Gravity
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
@@ -37,8 +35,8 @@ import io.noties.prism4j.Prism4j
  * and only changed rows rebind (no more full `notifyDataSetChanged`).
  * Stable ids come from [ChatMessage.id] (R-25).
  *
- * Assistant messages support a typewriter reveal ([startTyping]/[stepTyping]):
- * the full text is already persisted — only the rendered prefix grows.
+ * The words of a new answer fade in ([startTyping], [SmoothText]): the full
+ * text is already persisted and set, only its look changes.
  */
 class ChatAdapter(
     private val onUserLongPress: (ChatMessage, View) -> Unit,
@@ -60,11 +58,16 @@ class ChatAdapter(
 
     private var speaking: ChatMessage? = null
 
-    private var typingId: String? = null
-    private var typingRevealed: Int = 0
+    /** Whether new words fade in at all. */
+    var fades: () -> Boolean = { true }
 
-    /** The answer being revealed, already rendered: parsing it on every tick would be slow. */
-    private var typingText: Spanned? = null
+    private var typingId: String? = null
+    private var typingFrom = 0
+
+    /** How much of the growing answer was visible when it was replaced. */
+    var liveShown = 0
+        private set
+    private var liveText: SmoothText? = null
 
     /**
      * The list last handed to [submitList]. [currentList] lags behind it
@@ -75,6 +78,10 @@ class ChatAdapter(
     private var latest: List<ChatMessage> = emptyList()
 
     fun submit(messages: List<ChatMessage>, onShown: () -> Unit = {}) {
+        if (messages.none { it.id == liveId }) {
+            liveText?.let { liveShown = it.shown }
+            liveText = null
+        }
         latest = messages.toList()
         // Last row rebinds so Retry tracks which error is the latest turn.
         submitList(latest) {
@@ -82,7 +89,6 @@ class ChatAdapter(
             onShown()
         }
         typingId = null
-        typingRevealed = 0
         speaking = null
     }
 
@@ -110,7 +116,6 @@ class ChatAdapter(
         latest = emptyList()
         submitList(latest)
         typingId = null
-        typingRevealed = 0
         speaking = null
     }
 
@@ -124,30 +129,19 @@ class ChatAdapter(
         message?.let { m -> currentList.indexOf(m).takeIf { it >= 0 }?.let { notifyItemChanged(it) } }
     }
 
-    fun startTyping(message: ChatMessage) {
+    /** The words of [message] fade in one after another instead of standing there at once. */
+    fun startTyping(message: ChatMessage, from: Int = 0) {
         finishTyping()
         typingId = message.id
-        typingText = null
-        typingRevealed = 0
+        typingFrom = from
         currentList.indexOfFirst { it.id == message.id }
             .takeIf { it >= 0 }
             ?.let { notifyItemChanged(it) }
     }
 
-    /** Advances the reveal by [chars]; true when nothing is left to reveal. */
-    fun stepTyping(messageId: String, chars: Int): Boolean {
-        if (typingId != messageId || chars <= 0) return true
-        val idx = currentList.indexOfFirst { it.id == messageId }
-        val total = currentList.getOrNull(idx)?.content?.length ?: return true
-        typingRevealed += chars
-        if (idx in 0 until itemCount) notifyItemChanged(idx, TYPING_PAYLOAD)
-        return typingRevealed >= total
-    }
-
     fun finishTyping() {
         val id = typingId ?: return
         typingId = null
-        typingRevealed = 0
         currentList.indexOfFirst { it.id == id }
             .takeIf { it >= 0 }
             ?.let { notifyItemChanged(it) }
@@ -156,26 +150,24 @@ class ChatAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
         Holder(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
+    override fun onViewRecycled(holder: Holder) = holder.recycled()
+
     override fun onBindViewHolder(holder: Holder, position: Int) {
         holder.bind(getItem(position), speaking == getItem(position), isRetryable(position))
-    }
-
-    override fun onBindViewHolder(
-        holder: Holder,
-        position: Int,
-        payloads: List<Any>,
-    ) {
-        if (payloads.isEmpty()) {
-            onBindViewHolder(holder, position)
-        } else {
-            holder.renderAssistantText(getItem(position))
-        }
     }
 
     inner class Holder(private val binding: ItemMessageBinding) :
         RecyclerView.ViewHolder(binding.root) {
         private val ctx = binding.root.context
         private var markwon: Markwon? = null
+        private var shownId: String? = null
+        private val smooth = SmoothText(binding.messageText, waits = { itemView.alpha < 0.9f }) { if (shownId == typingId) typingId = null }
+
+        fun recycled() {
+            if (shownId == typingId) typingId = null
+            smooth.forget()
+            shownId = null
+        }
         private val userContentColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorOnPrimaryContainer,
@@ -183,6 +175,8 @@ class ChatAdapter(
 
 
         fun bind(message: ChatMessage, isSpeaking: Boolean, retryable: Boolean = false) {
+            if (message.id != shownId) smooth.forget()
+            shownId = message.id
             val lp = binding.bubble.layoutParams as FrameLayout.LayoutParams
             renderAttachments(message)
             binding.retryAction.visibility = View.GONE // recycled rows
@@ -266,17 +260,15 @@ class ChatAdapter(
             binding.bubble.layoutParams = lp
         }
 
-        /** Payload path (typewriter ticks): text-only rebind, no full reset. */
-        fun renderAssistantText(message: ChatMessage) {
-            val revealed = if (message.id == typingId) typingRevealed else -1
-            val typing = revealed in 0 until message.content.length
-            if (typing) {
-                val whole = typingText
-                    ?: markwon().toMarkdown(message.content).also { typingText = it }
-                val shown = (whole.length.toLong() * revealed / message.content.length).toInt()
-                markwon().setParsedMarkdown(binding.messageText, SpannableStringBuilder(whole, 0, shown))
-            } else {
-                markwon().setMarkdown(binding.messageText, marked(message))
+        private fun renderAssistantText(message: ChatMessage) {
+            markwon().setMarkdown(binding.messageText, marked(message))
+            when {
+                message.id == typingId -> smooth.track(message.id, typingFrom)
+                message.id == liveId && fades() -> {
+                    liveText = smooth
+                    smooth.track(message.id)
+                }
+                else -> smooth.forget()
             }
             itemView.setOnClickListener(
                 if (message.id == typingId) View.OnClickListener { onTypingTap?.invoke() }
@@ -398,8 +390,6 @@ class ChatAdapter(
     }
 
     companion object {
-        private const val TYPING_PAYLOAD = "typing"
-
         /** Decoded attachment thumbnails, bounded by bytes (~16 MB). */
         private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {
             override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount

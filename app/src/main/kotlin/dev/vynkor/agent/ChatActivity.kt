@@ -45,9 +45,7 @@ import dev.vynkor.agent.agent.ChatStore
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.ProfileStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -142,7 +140,6 @@ class ChatActivity : AppCompatActivity() {
 
     private val connection = HostConnectionStarter(this)
 
-    private var typingJob: Job? = null
 
     /**
      * Unsent composer text per chat id — switching conversations no longer
@@ -180,10 +177,13 @@ class ChatActivity : AppCompatActivity() {
             readDraft = { binding.input.text?.toString().orEmpty() },
             readCursor = { binding.input.selectionStart },
             writeDraft = {
+                val before = binding.input.text.toString()
                 binding.input.setText(it.text)
                 binding.input.setSelection(it.cursor)
+                smoothInput.track(dictated, from = before.commonPrefixWith(it.text).length)
             },
             onPhase = { phase ->
+                if (phase == DictationController.Phase.PREPARING) dictated = Any()
                 if (phase == DictationController.Phase.LISTENING ||
                     phase == DictationController.Phase.RECOGNIZING
                 ) hapticTick()
@@ -245,12 +245,14 @@ class ChatActivity : AppCompatActivity() {
             onDetails = { showErrorDetails(it) },
         )
         adapter.liveId = liveMessageId
+        adapter.fades = { AppPrefs.typewriterEnabled(this) }
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         list.adapter = adapter
-        // Typewriter ticks rebind via payload; change cross-fades would flicker.
+        // a growing answer rebinds its row; change cross-fades would flicker
         (list.itemAnimator as? DefaultItemAnimator)?.apply {
             supportsChangeAnimations = false
             addDuration = 200
+            moveDuration = 160
             changeDuration = 0
         }
         adapter.submit(chat.messages)
@@ -869,7 +871,8 @@ class ChatActivity : AppCompatActivity() {
             // a streamed reply replaces the live bubble with a taller one
             // (footer added); follow it or the buttons end up below the fold
             appendMessage(message, scrollToEnd = !reveal)
-            if (reveal) typewriterReveal(message)
+            // of a streamed one some words may still be on their way
+            fadeIn(message, from = if (reveal) 0 else adapter.liveShown)
             return
         }
         ChatStore.append(this, profileId, chatId, message)
@@ -910,6 +913,11 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private var showingPartial = false
+
+    private val smoothInput by lazy { SmoothText(binding.input) }
+
+    /** Names the dictation whose words fade in. */
+    private var dictated = Any()
 
     private fun appendMessage(message: ChatMessage, scrollToEnd: Boolean = false) {
         val updated = chat.copy(
@@ -1027,25 +1035,13 @@ class ChatActivity : AppCompatActivity() {
         requestCompletion()
     }
 
-    private fun typewriterReveal(message: ChatMessage) {
+    private fun fadeIn(message: ChatMessage, from: Int) {
         if (message.role != "assistant") return
         if (!AppPrefs.typewriterEnabled(this)) return
-        typingJob?.cancel()
-        adapter.startTyping(message)
-        val step = maxOf(1, message.content.length / TYPEWRITER_TICKS)
-        typingJob = lifecycleScope.launch {
-            while (isActive) {
-                delay(TYPEWRITER_INTERVAL_MS)
-                if (adapter.stepTyping(message.id, step)) break
-            }
-            adapter.finishTyping()
-            typingJob = null
-        }
+        adapter.startTyping(message, from)
     }
 
     private fun skipTypewriter() {
-        typingJob?.cancel()
-        typingJob = null
         adapter.finishTyping()
     }
 
@@ -1324,10 +1320,6 @@ class ChatActivity : AppCompatActivity() {
         const val AUTO_VOICE = "voice"
         const val AUTO_CAMERA = "camera"
         const val AUTO_TYPE = "type"
-
-        /** Typewriter pacing: full reveal in ~1.5 s regardless of length. */
-        private const val TYPEWRITER_TICKS = 60
-        private const val TYPEWRITER_INTERVAL_MS = 25L
 
         /** Per-chat drafts kept in memory; oldest evicted beyond this. */
         private const val DRAFT_CACHE_LIMIT = 50
