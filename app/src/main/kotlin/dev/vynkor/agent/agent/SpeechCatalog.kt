@@ -17,7 +17,7 @@ internal data class SpeechPack(val id: String, val langs: List<String>, val file
 }
 
 /**
- * The speech models on our server: `android/stt/models.json`, made by
+ * The speech models on our server: `android/stt/v<ENGINE>/models.json`, made by
  * scripts/publish-stt-model.sh. New languages and better models appear without
  * an app update; the copy in the APK serves until the first answer.
  */
@@ -35,10 +35,10 @@ internal data class SpeechCatalog(val vad: RemoteFile, val packs: List<SpeechPac
         } ?: langs.firstOrNull { it == "en" } ?: langs.first()
 
     companion object {
-        /** What `tinyasr_version` of the built-in library is; packs may ask for a newer one. */
+        /** What `tinyasr_version` of the built-in library is; each version has its own list. */
         const val ENGINE = 10
         private const val HOST = "https://dl.vynkor.win/"
-        const val URL = "${HOST}android/stt/models.json"
+        const val URL = "${HOST}android/stt/v$ENGINE/models.json"
         private const val ASSET = "speech_models.json"
         private const val MAX_BYTES = 256 * 1024
         private val ID = Regex("[a-z0-9][a-z0-9.-]{0,63}")

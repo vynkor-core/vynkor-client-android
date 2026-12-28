@@ -2,6 +2,7 @@
 """The list of speech models (SpeechCatalog.kt), made from the files in a directory.
 
 speech_catalog.py packs           names of the packs to download
+speech_catalog.py engine          version of the engine the list is for
 speech_catalog.py catalog DIR     the list, as JSON
 speech_catalog.py uploads DIR     "local file<TAB>path under android/stt/" for each file in it
 """
@@ -49,6 +50,8 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "packs":
         print("\n".join(PACKS))
+    elif command == "engine":
+        print(ENGINE)
     elif command == "catalog" and len(sys.argv) == 3:
         catalog, _ = build(sys.argv[2])
         # one pack per line: a change of one is one line in a diff

@@ -88,7 +88,7 @@ A higher `versionCode` is what makes a release an update.
 
 The speech models (about 40 MB per group of languages) are not in the APK. The
 app downloads the one for the chosen language on the first dictation. It learns
-what exists from `android/stt/models.json`, so a new language needs no app
+what exists from `android/stt/v10/models.json`, so a new language needs no app
 update; `scripts/publish-stt-model.sh` makes that list and uploads the models.
 
 To try updates on an emulator, build two debug APKs with
