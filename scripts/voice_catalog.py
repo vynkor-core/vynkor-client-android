@@ -11,7 +11,7 @@ import sys
 import zipfile
 
 BASE = "https://dl.vynkor.win/android/tts/"
-PACKS = ("supertonic-3", "piper-dmitri")
+PACKS = ("engine-arm64-v8a", "engine-x86_64", "supertonic-3", "piper-dmitri")
 
 
 def folder(path):
@@ -30,8 +30,11 @@ def pack(source, target):
             out.writestr(info, path.read_bytes())
     data = target.read_bytes()
     name = folder(target)
+    # code: the app checks these again before it runs them
+    libs = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files if p.suffix == ".so"}
     return {"id": name, "name": target.stem, "url": f"{BASE}{name}/voice.zip", "size": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(), "unpacked": sum(p.stat().st_size for p in files)}
+            "sha256": hashlib.sha256(data).hexdigest(), "unpacked": sum(p.stat().st_size for p in files),
+            **({"libs": libs} if libs else {})}
 
 
 def samples(source):

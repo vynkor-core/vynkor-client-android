@@ -42,3 +42,10 @@ tracing-android = "0.2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+# The library is a good part of what the app's users download. No panic = "abort":
+# UniFFI turns panics into exceptions.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

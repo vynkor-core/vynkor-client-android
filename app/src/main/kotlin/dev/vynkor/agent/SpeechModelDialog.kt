@@ -56,7 +56,7 @@ internal suspend fun AppCompatActivity.ensureSpeechModel(): Boolean {
 /** The same for a voice to read aloud with. */
 internal suspend fun AppCompatActivity.ensureVoice(voice: PhoneVoice): Boolean {
     if (PhoneVoices.installed(this, voice)) return true
-    val bytes = PhoneVoices.pack(this, voice).file.size
+    val bytes = PhoneVoices.downloadSize(this, voice)
     if (!PhoneVoices.downloading(voice)) {
         if (!askForVoice(voice, bytes)) return false
         PhoneVoices.download(this, voice)

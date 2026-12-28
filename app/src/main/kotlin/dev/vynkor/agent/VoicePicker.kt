@@ -132,7 +132,7 @@ internal class VoicePicker(
         } else {
             activity.getString(
                 R.string.voice_download_choose_fmt,
-                Formatter.formatShortFileSize(activity, PhoneVoices.pack(activity, choice).file.size),
+                Formatter.formatShortFileSize(activity, PhoneVoices.downloadSize(activity, choice)),
             )
         }
     }
