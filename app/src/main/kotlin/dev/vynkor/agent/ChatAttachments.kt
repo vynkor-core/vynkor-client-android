@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.ContextThemeWrapper
-import android.widget.PopupMenu
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -87,30 +86,15 @@ internal class ChatAttachments(
     fun take(): List<Attachment> = pending.toList().also { clear() }
 
     fun showMenu() {
-        val popup = PopupMenu(activity, binding().attachButton)
-        popup.menu.add(0, 1, 0, R.string.attach_camera_photo)
-        popup.menu.add(0, 2, 1, R.string.attach_photo)
-        popup.menu.add(0, 3, 2, R.string.attach_file)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    captureWithPermission()
-                    true
-                }
-                2 -> {
-                    mediaPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                    )
-                    true
-                }
-                3 -> {
-                    filePicker.launch(arrayOf("*/*"))
-                    true
-                }
-                else -> false
+        ActionSheet(activity)
+            .quick(R.drawable.ic_camera, R.string.action_camera) { captureWithPermission() }
+            .quick(R.drawable.ic_image, R.string.action_gallery) {
+                mediaPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                )
             }
-        }
-        popup.show()
+            .quick(R.drawable.ic_file, R.string.action_file) { filePicker.launch(arrayOf("*/*")) }
+            .show()
     }
 
     /**

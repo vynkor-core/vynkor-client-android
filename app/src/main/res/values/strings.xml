@@ -49,12 +49,10 @@
 
     <string name="chats_title">Chats</string>
     <string name="projects_title">Projects</string>
-    <string name="projects_count_fmt">%1$d</string>
     <string name="project_chats_empty">No chats in this project yet.</string>
     <string name="search_chats_hint">Search chats</string>
     <string name="clear_search">Clear search</string>
     <string name="no_search_results">Nothing found</string>
-    <string name="pin_chat">Pin to top</string>
     <string name="unpin_chat">Unpin</string>
     <string name="edit_message">Edit</string>
     <string name="delete_message">Delete</string>
@@ -115,7 +113,7 @@
     <string name="copy_message">Copy message</string>
     <string name="speak_message">Read aloud</string>
     <string name="stop_speak">Stop reading</string>
-    <string name="message_fork">Create branch in new chat</string>
+    <string name="message_fork">Continue in a new chat</string>
     <string name="coming_soon">Coming soon</string>
     <string name="fork_created">Branch created</string>
     <string name="tts_playing">Speaking…</string>
@@ -258,10 +256,7 @@
 
     <!-- Chat attachments -->
     <string name="attach_button">Attach file</string>
-    <string name="attach_photo">Photo or video</string>
-    <string name="attach_camera_photo">Take photo</string>
     <string name="camera_capture_failed">Could not start the camera</string>
-    <string name="attach_file">Any file</string>
     <string name="attachment_image_desc">Attached image %1$s</string>
     <string name="attachment_video_badge">Video</string>
     <string name="attachment_open">Open attachment</string>
@@ -760,4 +755,24 @@
     <string name="voice_download_choose_fmt">Download · %1$s</string>
     <string name="voice_sample_failed">Could not play the recording. Check the internet.</string>
     <string name="voice_selected">Selected</string>
+
+    <!-- Menus of the chats -->
+    <string name="action_copy">Copy</string>
+    <string name="action_speak">Read aloud</string>
+    <string name="action_share">Share</string>
+    <string name="action_select_text">Select text</string>
+    <string name="action_copy_all">Copy all</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_name">Rename</string>
+    <string name="action_delete_chat">Delete chat</string>
+    <string name="action_camera">Camera</string>
+    <string name="action_gallery">Photo or video</string>
+    <string name="action_file">File</string>
+    <string name="chats_all">All</string>
+    <string name="chats_pinned">Pinned</string>
+    <string name="approval_history_short">Requests</string>
+    <plurals name="chat_about_fmt">
+        <item quantity="one">%1$d message · %2$s</item>
+        <item quantity="other">%1$d messages · %2$s</item>
+    </plurals>
 </resources>

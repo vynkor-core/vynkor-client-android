@@ -26,9 +26,8 @@ import org.robolectric.annotation.Config
 class ChatAdapterTest {
 
     private fun adapter() = ChatAdapter(
-        onUserLongPress = { _, _ -> },
+        onMenu = { _, _ -> },
         onCopy = {},
-        onMore = { _, _ -> },
         onSpeak = {},
     )
 

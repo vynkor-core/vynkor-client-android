@@ -3,6 +3,7 @@ package dev.vynkor.agent
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -39,9 +40,9 @@ import io.noties.prism4j.Prism4j
  * text is already persisted and set, only its look changes.
  */
 class ChatAdapter(
-    private val onUserLongPress: (ChatMessage, View) -> Unit,
+    /** Asked for the menu of a message; the view is its bubble. */
+    private val onMenu: (ChatMessage, View) -> Unit,
     private val onCopy: (ChatMessage) -> Unit,
-    private val onMore: (ChatMessage, View) -> Unit,
     private val onSpeak: (ChatMessage) -> Unit,
     private val onTypingTap: (() -> Unit)? = null,
     private val onAttachmentTap: ((String, dev.vynkor.agent.agent.Attachment) -> Unit)? = null,
@@ -60,6 +61,9 @@ class ChatAdapter(
 
     /** Whether new words fade in at all. */
     var fades: () -> Boolean = { true }
+
+    /** The message just sent: its bubble grows from the send button. */
+    private var flyingId: String? = null
 
     private var typingId: String? = null
     private var typingFrom = 0
@@ -95,6 +99,7 @@ class ChatAdapter(
     /** [onCommitted] runs once the row is actually in the list (the diff
      *  is async), e.g. to scroll to it. */
     fun append(message: ChatMessage, onCommitted: (() -> Unit)? = null) {
+        if (message.role == "user") flyingId = message.id
         val prevLast = latest.lastIndex
         latest = latest + message
         // The old last row may be an error showing Retry — rebind it so the
@@ -167,6 +172,30 @@ class ChatAdapter(
             if (shownId == typingId) typingId = null
             smooth.forget()
             shownId = null
+            BubbleMotion.reset(binding.bubble)
+        }
+
+        /** The finger is still down after a long press: its lifting must not open a link. */
+        private var held = false
+
+        private fun menuOnLongPress(message: ChatMessage) {
+            val listener = View.OnLongClickListener {
+                held = true
+                binding.messageText.isPressed = false
+                onMenu(message, binding.bubble)
+                true
+            }
+            itemView.setOnLongClickListener(listener)
+            // the text takes touches itself because of its links
+            binding.messageText.setOnLongClickListener(listener)
+        }
+
+        init {
+            @SuppressLint("ClickableViewAccessibility")
+            binding.messageText.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) held = false
+                held
+            }
         }
         private val userContentColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
@@ -197,10 +226,11 @@ class ChatAdapter(
                     markwon().setMarkdown(binding.messageText, marked(message))
                     binding.messageText.setTextColor(userContentColor)
                     binding.footerRow.visibility = View.GONE
-                    itemView.setOnClickListener(null)
-                    itemView.setOnLongClickListener {
-                        onUserLongPress(message, itemView)
-                        true
+                    onTap(null)
+                    menuOnLongPress(message)
+                    if (message.id == flyingId) {
+                        flyingId = null
+                        BubbleMotion.fly(binding.bubble)
                     }
                 }
                 "error" -> {
@@ -214,12 +244,14 @@ class ChatAdapter(
                     binding.detailsAction.visibility =
                         if (onDetails != null && message.details.isNotEmpty()) View.VISIBLE else View.GONE
                     binding.detailsAction.setOnClickListener { onDetails?.invoke(message) }
-                    itemView.setOnClickListener(null)
+                    onTap(null)
                     // Error text is what a bug report needs — make it copyable.
-                    itemView.setOnLongClickListener {
+                    val copy = View.OnLongClickListener {
                         onCopy(message)
                         true
                     }
+                    itemView.setOnLongClickListener(copy)
+                    binding.messageText.setOnLongClickListener(copy)
                 }
                 else -> {
                     lp.gravity = Gravity.START
@@ -245,14 +277,21 @@ class ChatAdapter(
                         it.imageTintList = ColorStateList.valueOf(tint)
                         it.visibility = View.VISIBLE
                     }
+                    if (isSpeaking) binding.speakAction.setImageDrawable(SoundBarsDrawable(ctx))
+                    else binding.speakAction.setImageResource(R.drawable.ic_volume)
                     binding.speakAction.imageTintList = ColorStateList.valueOf(activeTint)
                     binding.speakAction.contentDescription = ctx.getString(
                         if (isSpeaking) R.string.stop_speak else R.string.speak_message,
                     )
                     binding.copyAction.setOnClickListener { onCopy(message) }
-                    binding.moreAction.setOnClickListener { onMore(message, binding.moreAction) }
+                    binding.moreAction.setOnClickListener { onMenu(message, binding.bubble) }
                     binding.speakAction.setOnClickListener { onSpeak(message) }
-                    itemView.setOnLongClickListener(null)
+                    if (message.id == liveId) {
+                        itemView.setOnLongClickListener(null)
+                        binding.messageText.setOnLongClickListener(null)
+                    } else {
+                        menuOnLongPress(message)
+                    }
                 }
             }
             // after the background: a drawable may bring its own padding
@@ -270,10 +309,12 @@ class ChatAdapter(
                 }
                 else -> smooth.forget()
             }
-            itemView.setOnClickListener(
-                if (message.id == typingId) View.OnClickListener { onTypingTap?.invoke() }
-                else null,
-            )
+            onTap(if (message.id == typingId) View.OnClickListener { onTypingTap?.invoke() } else null)
+        }
+
+        private fun onTap(listener: View.OnClickListener?) {
+            itemView.setOnClickListener(listener)
+            binding.messageText.setOnClickListener(listener)
         }
 
         private fun renderAttachments(message: ChatMessage) {

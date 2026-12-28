@@ -42,6 +42,15 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
+    <ImageView
+        android:id="@+id/voiceBars"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:tint="?attr/colorPrimary" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/voicePlay"
         style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"

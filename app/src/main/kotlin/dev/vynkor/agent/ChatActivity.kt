@@ -11,7 +11,6 @@ import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.EditText
-import android.widget.PopupMenu
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -27,7 +26,10 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import dev.vynkor.agent.agent.AppPrefs
+import dev.vynkor.agent.agent.PlainText
+import dev.vynkor.agent.agent.Speakable
 import dev.vynkor.agent.databinding.ActivityChatBinding
+import dev.vynkor.agent.databinding.SelectableTextBinding
 import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.HostStatus
@@ -108,7 +110,7 @@ class ChatActivity : AppCompatActivity() {
         override fun refreshChatList() = drawer.refresh()
 
         override fun onProjectCreated() {
-            drawer.expandProjects()
+            drawer.showProjects()
             drawer.refresh()
         }
 
@@ -235,9 +237,8 @@ class ChatActivity : AppCompatActivity() {
         val input = binding.input
 
         adapter = ChatAdapter(
-            onUserLongPress = { message, anchor -> showUserMessageMenu(message, anchor) },
+            onMenu = { message, bubble -> showMessageMenu(message, bubble) },
             onCopy = { copyMessage(it) },
-            onMore = { message, anchor -> showAssistantMoreMenu(message, anchor) },
             onSpeak = { speech.toggle(it) },
             onTypingTap = { skipTypewriter() },
             onAttachmentTap = { chatId, attachment -> attachments.open(chatId, attachment) },
@@ -251,7 +252,7 @@ class ChatActivity : AppCompatActivity() {
         // a growing answer rebinds its row; change cross-fades would flicker
         (list.itemAnimator as? DefaultItemAnimator)?.apply {
             supportsChangeAnimations = false
-            addDuration = 200
+            addDuration = 120
             moveDuration = 160
             changeDuration = 0
         }
@@ -305,6 +306,7 @@ class ChatActivity : AppCompatActivity() {
             startActivity(Intent(this, HostsActivity::class.java))
         }
 
+        binding.ttsBars.setImageDrawable(SoundBarsDrawable(this))
         binding.approvalHistory.setOnClickListener { approvals.showHistory() }
         binding.newChat.setOnClickListener {
             loadChat(null)
@@ -1078,7 +1080,13 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
+    /** Once per frame: sending empties the field a moment before the wait begins, and the mic would flash. */
     private fun updateComposerButtons() {
+        binding.composerAction.removeCallbacks(renderComposer)
+        binding.composerAction.post(renderComposer)
+    }
+
+    private val renderComposer = Runnable {
         val action = when {
             dictation.phase == DictationController.Phase.RECOGNIZING -> ComposerAction.RECOGNIZING
             dictation.inProgress || AgentHolder.micStreaming.value -> ComposerAction.RECORDING
@@ -1124,59 +1132,38 @@ class ChatActivity : AppCompatActivity() {
 
     // ------------------------------------------------------- message actions
 
-    private fun showUserMessageMenu(message: ChatMessage, anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, R.string.copy_message)
-        popup.menu.add(0, 2, 1, R.string.speak_message)
-        popup.menu.add(0, 3, 2, R.string.edit_message)
-        popup.menu.add(0, 4, 3, R.string.delete_message)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    copyMessage(message)
-                    true
-                }
-                2 -> {
-                    speech.toggle(message)
-                    true
-                }
-                3 -> {
-                    editMessage(message)
-                    true
-                }
-                4 -> {
-                    deleteMessage(message)
-                    true
-                }
-                else -> false
-            }
+    private fun showMessageMenu(message: ChatMessage, bubble: View) {
+        BubbleMotion.lift(bubble)
+        val mine = message.role == "user"
+        val sheet = ActionSheet(this, subtitle = Speakable.of(message.content.take(300)).replace('\n', ' '))
+            .onClosed { BubbleMotion.drop(bubble) }
+            .quick(R.drawable.ic_copy, R.string.action_copy) { copyMessage(message) }
+            .quick(R.drawable.ic_volume, R.string.action_speak) { speech.toggle(message) }
+            .quick(R.drawable.ic_share, R.string.action_share) { shareMessage(message) }
+            .row(R.drawable.ic_select_text, R.string.action_select_text) { selectText(message) }
+        if (mine) {
+            sheet.row(R.drawable.ic_edit, R.string.edit_message) { editMessage(message) }
+        } else {
+            sheet.row(R.drawable.ic_refresh, R.string.regenerate_reply) { regenerateAt(message) }
+                .row(R.drawable.ic_fork, R.string.message_fork) { forkBranchAt(message) }
         }
-        popup.show()
+        sheet.danger(R.drawable.ic_delete, R.string.delete_message) { deleteMessage(message) }.show()
     }
 
-    private fun showAssistantMoreMenu(message: ChatMessage, anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, R.string.message_fork)
-        popup.menu.add(0, 2, 1, R.string.regenerate_reply)
-        popup.menu.add(0, 3, 2, R.string.delete_message)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    forkBranchAt(message)
-                    true
-                }
-                2 -> {
-                    regenerateAt(message)
-                    true
-                }
-                3 -> {
-                    deleteMessage(message)
-                    true
-                }
-                else -> false
-            }
-        }
-        popup.show()
+    private fun shareMessage(message: ChatMessage) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    private fun selectText(message: ChatMessage) {
+        val text = SelectableTextBinding.inflate(layoutInflater)
+        text.selectable.text = if (message.role == "user") message.content else PlainText.of(message.content)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_select_text)
+            .setView(text.root)
+            .setPositiveButton(R.string.action_copy_all) { _, _ -> copyMessage(message.copy(content = text.selectable.text.toString())) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun forkBranchAt(message: ChatMessage) {

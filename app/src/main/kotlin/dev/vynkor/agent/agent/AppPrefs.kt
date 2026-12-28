@@ -81,7 +81,6 @@ object AppPrefs {
 
     private const val KEY_CONV_MODE = "conversation_mode"
     private const val KEY_SPEECH_LANG = "speech_lang"
-    private const val KEY_PROJECTS_EXPANDED = "drawer_projects_expanded"
 
     /** TTS finished -> auto-start dictation again (hands-free loop). */
     /** The language of on-device dictation as the model names it; null until chosen. */
@@ -115,14 +114,6 @@ object AppPrefs {
     fun addAskedPermissions(context: Context, permissions: Collection<String>) {
         prefs(context).edit()
             .putStringSet(KEY_ASKED_PERMISSIONS, askedPermissions(context) + permissions).apply()
-    }
-
-    /** Drawer projects section fold state. */
-    fun projectsExpanded(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_PROJECTS_EXPANDED, true)
-
-    fun setProjectsExpanded(context: Context, expanded: Boolean) {
-        prefs(context).edit().putBoolean(KEY_PROJECTS_EXPANDED, expanded).apply()
     }
 
     /** First-launch onboarding shown until a profile exists or user skips. */
