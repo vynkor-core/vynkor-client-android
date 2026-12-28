@@ -69,6 +69,12 @@
                     layout="@layout/settings_divider" />
 
                 <include
+                    android:id="@+id/rowSttLang"
+                    layout="@layout/item_settings_row" />
+
+                <include layout="@layout/settings_divider" />
+
+                <include
                     android:id="@+id/rowSttModel"
                     layout="@layout/item_settings_row" />
             </LinearLayout>

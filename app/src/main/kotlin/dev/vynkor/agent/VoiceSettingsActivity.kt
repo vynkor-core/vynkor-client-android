@@ -40,6 +40,8 @@ class VoiceSettingsActivity : AppCompatActivity() {
         binding.rowSttSetup.bind(R.drawable.ic_tune, R.string.voice_setup_stt) {
             VoiceStore.sttProvider(this)?.let { edit(it, VoiceRole.RECOGNIZE) }
         }
+        binding.rowSttLang.bind(R.drawable.ic_language, R.string.speech_lang_row) { pickLang() }
+        SpeechModel.refreshCatalog(this)
         binding.rowSttModel.bind(R.drawable.ic_file, R.string.speech_model_row) { onSpeechModel() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { SpeechModel.state.collect { showSpeechModel(it) } }
@@ -87,8 +89,28 @@ class VoiceSettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun pickLang() {
+        val langs = SpeechModel.catalog(this).langs
+            .map { it to speechLangName(it) }
+            .sortedWith(compareByDescending<Pair<String, String>> { SpeechModel.isOnPhone(this, it.first) }.thenBy { it.second })
+        val labels = langs.map { (lang, name) ->
+            if (SpeechModel.isOnPhone(this, lang)) getString(R.string.speech_lang_ready_fmt, name) else name
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.speech_lang_row)
+            .setSingleChoiceItems(labels.toTypedArray(), langs.indexOfFirst { it.first == SpeechModel.lang(this) }) { dialog, which ->
+                dialog.dismiss()
+                SpeechModel.setLang(this, langs[which].first)
+                showSpeechModel(SpeechModel.state.value)
+                if (!SpeechModel.installed(this)) onSpeechModel()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun showSpeechModel(state: SpeechModel.State) {
-        val total = Formatter.formatShortFileSize(this, SpeechModel.totalBytes)
+        binding.rowSttLang.subtitle(speechLangName(SpeechModel.lang(this)))
+        val total = Formatter.formatShortFileSize(this, SpeechModel.totalBytes(this))
         binding.rowSttModel.subtitle(
             when {
                 state is SpeechModel.State.Downloading ->
@@ -109,7 +131,11 @@ class VoiceSettingsActivity : AppCompatActivity() {
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.speech_model_delete_title)
-            .setMessage(getString(R.string.speech_model_delete_body, Formatter.formatShortFileSize(this, SpeechModel.totalBytes)))
+            .setMessage(getString(
+                R.string.speech_model_delete_body,
+                speechLangName(SpeechModel.lang(this)),
+                Formatter.formatShortFileSize(this, SpeechModel.totalBytes(this)),
+            ))
             .setPositiveButton(R.string.speech_model_delete) { _, _ ->
                 SpeechModel.delete(this)
                 showSpeechModel(SpeechModel.state.value)

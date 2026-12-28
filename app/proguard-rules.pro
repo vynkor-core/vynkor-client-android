@@ -1,6 +1,6 @@
 # R-21: release keep rules. R8 aggressively strips reflection-driven code;
-# the two reflection boundaries in this app are UniFFI/JNA (Rust FFI) and
-# sherpa-onnx JNI.
+# the reflection boundary in this app is JNA: UniFFI (Rust core) and
+# SpeechLibrary.
 
 # --- UniFFI / JNA: entry points are looked up by name from Kotlin ---
 -keep class com.sun.jna.** { *; }
@@ -36,6 +36,3 @@
 # Implementations registered over the FFI boundary are called from native.
 -keep class dev.vynkor.agent.caps.** { *; }
 -keep class dev.vynkor.agent.notifications.** { *; }
-
-# --- sherpa-onnx JNI: native code resolves Java methods by name ---
--keep class com.k2fsa.sherpa.onnx.** { *; }

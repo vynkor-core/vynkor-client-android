@@ -86,9 +86,10 @@ network, check its SHA-256, version and certificate, and install it when the
 user taps Install. **Settings → About** has the manual check and the switch.
 A higher `versionCode` is what makes a release an update.
 
-The on-device speech model (73 MB) is not in the APK. The app downloads it on
-the first dictation; `scripts/publish-stt-model.sh` uploads it, and
-`SpeechModel.kt` holds the sizes and checksums it accepts.
+The speech models (about 40 MB per group of languages) are not in the APK. The
+app downloads the one for the chosen language on the first dictation. It learns
+what exists from `android/stt/models.json`, so a new language needs no app
+update; `scripts/publish-stt-model.sh` makes that list and uploads the models.
 
 To try updates on an emulator, build two debug APKs with
 `-PupdateUrl=http://10.0.2.2:PORT/latest.json`, the newer one with
@@ -155,9 +156,10 @@ tap on the phone. The agent needs the `agent` plugin 0.1.10 or newer for this.
 
 ## Voice
 
-Dictation and reading aloud work on the phone by default: an offline
-Russian speech model and Android's own voice. **Settings → Voice** can hand
-either job to a provider with your own key:
+Dictation and reading aloud work on the phone by default: an offline speech
+model ([tinyasr](speech/README.md), more than 70 languages, one at a time) and
+Android's own voice. **Settings → Voice** picks the language and can hand either
+job to a provider with your own key:
 
 | provider | recognition | reading aloud |
 |---|---|---|
@@ -301,6 +303,10 @@ snapshot on connect, Δlevel ≥ 5 %, charging flip) — no polling needed.
 
 ## License
 
-Licensed under either of [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at
-your option. The bundled fonts, Onest and Unbounded, are under the
+Our code is licensed under either of [Apache-2.0](LICENSE-APACHE) or
+[MIT](LICENSE-MIT), at your option, except `speech/`. That is the speech
+recognition library, [GPL-3.0-or-later](speech/LICENSE), and it is part of every
+APK: **a built app is distributed under GPL-3.0**, and its sources are this
+repository at the release's tag. The downloaded speech models are GPL-3.0 as
+well. The bundled fonts, Onest and Unbounded, are under the
 [SIL Open Font License](licenses).

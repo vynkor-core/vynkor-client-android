@@ -421,7 +421,7 @@
     <string name="about_issue">Сообщить о проблеме</string>
     <string name="about_issue_hint">Откроется GitHub Issues</string>
     <string name="about_licenses">Лицензии</string>
-    <string name="about_licenses_hint">Apache-2.0 или MIT</string>
+    <string name="about_licenses_hint">Приложение: GPL-3.0, наш код: Apache-2.0 или MIT</string>
     <string name="about_privacy">Политика конфиденциальности</string>
     <string name="about_terms">Условия использования</string>
     <string name="about_section_product">Продукт</string>
@@ -444,7 +444,7 @@
     <string name="voice_custom">Свой сервер</string>
     <string name="voice_custom_long">Свой сервер (совместимый с OpenAI)</string>
     <string name="voice_no_russian_fmt">%1$s (без русского)</string>
-    <string name="voice_stt_phone_hint">Работает без интернета, запись не покидает телефон. Понимает русский.</string>
+    <string name="voice_stt_phone_hint">Работает без интернета, запись не покидает телефон.</string>
     <string name="voice_stt_provider_hint">Когда вы закончите говорить, запись уйдёт с телефона напрямую провайдеру (%1$s) и оплатится по вашему ключу. Если сервис не ответит, речь распознает сам телефон, когда на нём скачана модель.</string>
     <string name="voice_tts_phone_hint">Голос из настроек Android, бесплатно.</string>
     <string name="voice_tts_provider_hint">Текст ответа уходит провайдеру (%1$s) и оплачивается по вашему ключу. Голос создан ИИ.</string>
@@ -581,15 +581,15 @@
     <string name="download_failed">Связь прервалась. Скачанное сохранено, загрузка продолжится с того же места.</string>
     <string name="download_no_space">На телефоне не хватает свободного места.</string>
     <string name="speech_model_title">Скачать распознавание речи?</string>
-    <string name="speech_model_body">Чтобы телефон сам превращал голос в текст, нужна речевая модель: %1$s, один раз. Она понимает русский, работает без интернета, и запись не покидает телефон. Для других языков выберите провайдера.</string>
-    <string name="speech_model_provider">Выбрать провайдера</string>
+    <string name="speech_model_body">Язык: %1$s. Чтобы телефон сам превращал голос в текст, нужна речевая модель: %2$s, один раз. Она работает без интернета, и запись не покидает телефон.</string>
+    <string name="speech_model_provider">Другой язык или сервис</string>
     <string name="speech_model_downloading">Скачивается распознавание речи</string>
     <string name="speech_model_failed">Не удалось скачать распознавание речи</string>
     <string name="speech_model_row">Речевая модель</string>
     <string name="speech_model_missing_fmt">Не скачана · %1$s</string>
     <string name="speech_model_ready_fmt">На телефоне · %1$s</string>
     <string name="speech_model_delete_title">Удалить речевую модель?</string>
-    <string name="speech_model_delete_body">Освободится %1$s. Когда начнёте диктовать, приложение предложит скачать её снова.</string>
+    <string name="speech_model_delete_body">%1$s, освободится %2$s. Когда начнёте диктовать, приложение предложит скачать её снова.</string>
     <string name="speech_model_delete">Удалить</string>
     <string name="update_row">Обновления</string>
     <string name="update_auto">Скачивать обновления автоматически</string>
@@ -728,4 +728,6 @@
     <string name="pin_unlock_hint">PIN</string>
     <string name="pin_unlock_prompt">Введите PIN</string>
     <string name="finger_prompt">Приложите палец</string>
+    <string name="speech_lang_row">Язык диктовки</string>
+    <string name="speech_lang_ready_fmt">%1$s · на телефоне</string>
 </resources>

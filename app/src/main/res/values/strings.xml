@@ -422,7 +422,7 @@
     <string name="about_issue">Report a problem</string>
     <string name="about_issue_hint">Opens GitHub Issues</string>
     <string name="about_licenses">Licenses</string>
-    <string name="about_licenses_hint">Apache-2.0 or MIT</string>
+    <string name="about_licenses_hint">App: GPL-3.0, our code: Apache-2.0 or MIT</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_terms">Terms of use</string>
     <string name="about_section_product">Product</string>
@@ -445,7 +445,7 @@
     <string name="voice_custom">Own server</string>
     <string name="voice_custom_long">Own server (OpenAI-compatible)</string>
     <string name="voice_no_russian_fmt">%1$s (no Russian)</string>
-    <string name="voice_stt_phone_hint">Works offline, audio never leaves the phone. Recognizes Russian.</string>
+    <string name="voice_stt_phone_hint">Works offline, audio never leaves the phone.</string>
     <string name="voice_stt_provider_hint">After you stop speaking, the recording goes from the phone straight to the provider (%1$s) and is billed to your key. If it does not answer, the speech model on the phone takes over when it is downloaded.</string>
     <string name="voice_tts_phone_hint">The voice from Android settings, free of charge.</string>
     <string name="voice_tts_provider_hint">The text of a reply goes to the provider (%1$s) and is billed to your key. The voice is AI-generated.</string>
@@ -582,15 +582,15 @@
     <string name="download_failed">The connection was lost. What has arrived is kept, so the download will continue from there.</string>
     <string name="download_no_space">There is not enough free space on the phone.</string>
     <string name="speech_model_title">Download speech recognition?</string>
-    <string name="speech_model_body">To turn your voice into text on the phone itself, the app needs a speech model: %1$s, once. It understands Russian, works offline, and the audio never leaves the phone. For other languages choose a provider.</string>
-    <string name="speech_model_provider">Choose a provider</string>
+    <string name="speech_model_body">Language: %1$s. The phone needs a speech model to turn your voice into text: %2$s, once. It works offline, and the audio never leaves the phone.</string>
+    <string name="speech_model_provider">Another language or service</string>
     <string name="speech_model_downloading">Downloading speech recognition</string>
     <string name="speech_model_failed">Could not download speech recognition</string>
     <string name="speech_model_row">Speech model</string>
     <string name="speech_model_missing_fmt">Not downloaded · %1$s</string>
     <string name="speech_model_ready_fmt">On the phone · %1$s</string>
     <string name="speech_model_delete_title">Delete the speech model?</string>
-    <string name="speech_model_delete_body">Frees %1$s. The app will offer to download it again when you dictate.</string>
+    <string name="speech_model_delete_body">%1$s, frees %2$s. The app will offer to download it again when you dictate.</string>
     <string name="speech_model_delete">Delete</string>
     <string name="update_row">Updates</string>
     <string name="update_auto">Download updates automatically</string>
@@ -725,4 +725,6 @@
     <string name="pin_unlock_hint">PIN</string>
     <string name="pin_unlock_prompt">Enter your PIN</string>
     <string name="finger_prompt">Touch the fingerprint sensor</string>
+    <string name="speech_lang_row">Dictation language</string>
+    <string name="speech_lang_ready_fmt">%1$s · on the phone</string>
 </resources>

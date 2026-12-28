@@ -1,5 +1,6 @@
 package dev.vynkor.agent
 
+import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
 import androidx.appcompat.app.AppCompatActivity
@@ -7,6 +8,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.SpeechModel
 import dev.vynkor.agent.agent.SpeechModel.State
 import dev.vynkor.agent.databinding.DialogDownloadBinding
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -15,9 +17,16 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
+/** "Русский", "Узбекский (латиница)": the language as the app's own language calls it. */
+internal fun Context.speechLangName(lang: String): String {
+    val own = resources.configuration.locales[0]
+    return Locale.forLanguageTag(lang).getDisplayName(own).replaceFirstChar { it.titlecase(own) }
+}
+
 /** Offers the on-device speech model when it is missing. True once it is on the phone. */
 internal suspend fun AppCompatActivity.ensureSpeechModel(): Boolean {
     if (SpeechModel.installed(this)) return true
+    SpeechModel.refreshCatalog(this)
     // already on its way: show how far, do not ask again
     if (SpeechModel.state.value !is State.Downloading) {
         if (!askForSpeechModel()) return false
@@ -35,7 +44,11 @@ internal suspend fun AppCompatActivity.ensureSpeechModel(): Boolean {
 private suspend fun AppCompatActivity.askForSpeechModel(): Boolean = suspendCancellableCoroutine { waiting ->
     val dialog = MaterialAlertDialogBuilder(this)
         .setTitle(R.string.speech_model_title)
-        .setMessage(getString(R.string.speech_model_body, Formatter.formatShortFileSize(this, SpeechModel.totalBytes)))
+        .setMessage(getString(
+            R.string.speech_model_body,
+            speechLangName(SpeechModel.lang(this)),
+            Formatter.formatShortFileSize(this, SpeechModel.totalBytes(this)),
+        ))
         .setPositiveButton(R.string.download) { _, _ -> waiting.resume(true) }
         .setNegativeButton(R.string.not_now) { _, _ -> waiting.resume(false) }
         .setOnCancelListener { waiting.resume(false) }
@@ -77,11 +90,12 @@ private suspend fun AppCompatActivity.showSpeechModelProgress(): State? = corout
         }
         .setOnCancelListener { end.complete(null) }
         .show()
-    val total = Formatter.formatShortFileSize(this@showSpeechModelProgress, SpeechModel.totalBytes)
+    val bytes = SpeechModel.totalBytes(this@showSpeechModelProgress)
+    val total = Formatter.formatShortFileSize(this@showSpeechModelProgress, bytes)
     val watching = launch {
         val last = SpeechModel.state.onEach {
             if (it !is State.Downloading) return@onEach
-            view.progress.setProgressCompat((it.done * 100 / SpeechModel.totalBytes).toInt(), true)
+            view.progress.setProgressCompat((it.done * 100 / bytes).toInt(), true)
             view.progressText.text = getString(
                 R.string.download_progress_fmt,
                 Formatter.formatShortFileSize(this@showSpeechModelProgress, it.done), total,

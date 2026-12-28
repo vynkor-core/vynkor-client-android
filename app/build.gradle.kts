@@ -58,7 +58,7 @@ android {
     buildTypes {
         release {
             // R-21: R8 + resource shrinking. Keep rules live in
-            // app/proguard-rules.pro (UniFFI/JNA, sherpa-onnx JNI).
+            // app/proguard-rules.pro (UniFFI/JNA).
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -99,6 +99,7 @@ android {
             // generated Kotlin bindings + jniLibs land here
             kotlin.srcDir("$projectDir/build/generated/uniffi/kotlin")
             jniLibs.srcDir("$projectDir/build/rustLibs")
+            jniLibs.srcDir("$projectDir/build/speechLibs")
         }
     }
 }
@@ -167,9 +168,6 @@ dependencies {
     implementation(libs.androidx.biometric)
     // QR pairing: scan the host's `vynkor://pair` QR to fill a profile.
     implementation(libs.zxing.android.embedded)
-    // On-device speech-to-text (the model is downloaded by the app: SpeechModel.kt).
-    implementation(files("libs/sherpa-onnx-1.13.5.aar"))
-
     // R-30: JVM unit tests. Robolectric fakes the Android framework so
     // PairingPayload (Uri), HostProfile and ChatStore (org.json, prefs) are
     // testable without a device.
@@ -205,6 +203,29 @@ tasks.register<Exec>("cargoNdkBuild") {
         "-o", outDir.absolutePath,
         "build", "--release",
     )
+}
+
+// The speech recognition library (speech/README.md), loaded through JNA like the core.
+tasks.register<Exec>("cargoNdkBuildSpeech") {
+    workingDir = File(rootProject.projectDir, "speech")
+    val sdk = System.getenv("ANDROID_HOME") ?: "${System.getProperty("user.home")}/.android-sdk"
+    environment("ANDROID_HOME", sdk)
+    val outDir = File(projectDir, "build/speechLibs")
+    inputs.files(fileTree("$rootDir/speech") { exclude("target") })
+    outputs.dir(outDir)
+    doFirst {
+        outDir.mkdirs()
+    }
+    commandLine(
+        "cargo", "ndk",
+        "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64",
+        "-o", outDir.absolutePath,
+        "build", "--release", "--locked",
+    )
+}
+
+tasks.named("preBuild") {
+    dependsOn("cargoNdkBuildSpeech")
 }
 
 tasks.named("preBuild") {

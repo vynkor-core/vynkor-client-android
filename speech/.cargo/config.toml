@@ -1,0 +1,3 @@
+# tinyasr's 32-bit ARM kernels are written for NEON, which every phone of Android 8 and newer has
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]
