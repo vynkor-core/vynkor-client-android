@@ -31,7 +31,7 @@ internal fun AppCompatActivity.bindPrimaryNavigation(
         if (AppLock.unlocked) {
             val destination = when (item.itemId) {
                 R.id.home_current -> Intent(this, HomeActivity::class.java)
-                R.id.home_chats -> Intent(this, ChatActivity::class.java)
+                R.id.home_chats -> ChatActivity.open(this)
                     .putExtra(ChatActivity.EXTRA_SHOW_HISTORY, true)
                 R.id.home_settings -> Intent(this, MainActivity::class.java)
                 else -> return@setOnItemSelectedListener false

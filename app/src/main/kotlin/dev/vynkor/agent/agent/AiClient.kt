@@ -59,10 +59,14 @@ object AiClient {
 
     /** A goal is a whole plan/act loop (several completions + tool calls). */
     private const val AGENT_TIMEOUT_MS = 300_000u
-    private const val GOAL_MAX_CHARS = 4000
-    private const val CONTEXT_MAX_CHARS = 12_000
-    private const val TITLE_MAX_CHARS = 60
-    private const val NOTE_MAX_CHARS = 1000
+    // the agent plugin counts UTF-8 bytes: a Cyrillic letter is two of them
+    private const val GOAL_MAX = 4000
+    private const val CONTEXT_MAX = 8000
+
+    /** Longest question the agent gets whole: what does not fit into the goal goes into the context. */
+    private const val GOAL_FULL_MAX = 7900
+    private const val TITLE_MAX = 200
+    private const val NOTE_MAX = 1000
 
     /** The model's own turn with its tool calls, as `ai` wants it back. */
     internal fun toolTurn(reply: AiReply): JSONObject {
@@ -123,7 +127,7 @@ object AiClient {
             }
             put("messages", JSONArray(messages))
             if (tools != null && tools.length() > 0) put("tools", tools)
-            put("max_tokens", 1024)
+            put("max_tokens", 4096)
             put("timeout_ms", 30_000)
         }
     }
@@ -145,15 +149,66 @@ object AiClient {
         deviceNote: String,
     ): GoalOutcome {
         val params = JSONObject().apply {
-            put("goal", goal.take(GOAL_MAX_CHARS).ifBlank { "(see context)" })
-            if (!context.isNullOrBlank()) put("context", context.takeLast(CONTEXT_MAX_CHARS))
-            if (title.isNotBlank()) put("title", title.take(TITLE_MAX_CHARS))
+            val (request, background) = fitGoal(goal, context)
+            put("goal", request.ifBlank { "(see context)" })
+            if (!background.isNullOrBlank()) put("context", background)
+            if (title.isNotBlank()) put("title", title.takeBytes(TITLE_MAX))
             if (profile.aiAgent.isNotBlank()) put("agent_id", profile.aiAgent)
             // an agent plugin before 0.1.10 ignores both
             put("device_tools", deviceTools)
-            put("device_note", deviceNote.take(NOTE_MAX_CHARS))
+            put("device_note", deviceNote.takeBytes(NOTE_MAX))
         }
         return parseGoal(request(agent, "goal_start", params, AGENT_TIMEOUT_MS))
+    }
+
+    internal fun String.bytes(): Int = toByteArray(Charsets.UTF_8).size
+
+    /** The longest beginning of at most [max] UTF-8 bytes, no character cut in half. */
+    internal fun String.takeBytes(max: Int): String {
+        val all = toByteArray(Charsets.UTF_8)
+        if (all.size <= max) return this
+        var end = max
+        while (end > 0 && all[end].toInt() and 0xC0 == 0x80) end--
+        return String(all, 0, end, Charsets.UTF_8)
+    }
+
+    internal fun String.takeLastBytes(max: Int): String {
+        val all = toByteArray(Charsets.UTF_8)
+        if (all.size <= max) return this
+        var start = all.size - max
+        while (start < all.size && all[start].toInt() and 0xC0 == 0x80) start++
+        return String(all, start, all.size - start, Charsets.UTF_8)
+    }
+
+    /** How many characters of [text] the agent can take, or null when all of it fits. */
+    fun goalLimit(text: String): Int? =
+        if (text.bytes() <= GOAL_FULL_MAX) null else text.takeBytes(GOAL_FULL_MAX).length
+
+    /** The host refuses a goal over its limit; the whole text then goes last in the context. */
+    internal fun fitGoal(goal: String, context: String?): Pair<String, String?> {
+        if (goal.bytes() <= GOAL_MAX) return goal to context?.takeLastBytes(CONTEXT_MAX)
+        val note = "… (cut here; the full request is at the end of the context)"
+        val full = "The full request:\n$goal"
+        return goal.takeBytes(GOAL_MAX - note.bytes()) + note to
+            listOfNotNull(context, full).joinToString("\n\n").takeLastBytes(CONTEXT_MAX)
+    }
+
+    /** Arguments of the tool a halted goal waits to run, as JSON; null when the host does not tell. */
+    fun pendingParams(agent: Agent, goalId: String, tool: String): String? = runCatching {
+        pendingParams(request(agent, "goal_get", JSONObject().put("id", goalId), 5000u).getJSONObject("goal"), tool)
+    }.getOrNull()
+
+    internal fun pendingParams(goal: JSONObject, tool: String): String? {
+        val steps = goal.optJSONArray("steps") ?: return null
+        // only the step it is halted at: older ones were about something else
+        val last = steps.optJSONObject(steps.length() - 1) ?: return null
+        val detail = last.optJSONObject("detail") ?: return null
+        if (last.optString("kind") != "halt_confirm" || detail.optString("tool") != tool) return null
+        return when (val params = detail.opt("params")) {
+            is JSONObject -> params.toString()
+            is String -> params
+            else -> null
+        }
     }
 
     /** Answers a `needs_confirmation` halt: runs (or declines) the pending tool. */
@@ -215,7 +270,7 @@ object AiClient {
         return when (val status = o.optString("status")) {
             "completed" -> GoalOutcome.Answer(answer)
             "needs_confirmation" -> GoalOutcome.NeedsConfirmation(id, o.optString("pending_tool"), o.optInt("approval_step").takeIf { it > 0 })
-            "declined" -> GoalOutcome.Declined(answer.ifBlank { o.optString("pending_tool") })
+            "declined" -> GoalOutcome.Declined(answer)
             "max_steps_reached" -> GoalOutcome.Failed(status, answer)
             else -> GoalOutcome.Failed(status, o.optString("error").ifBlank { answer })
         }

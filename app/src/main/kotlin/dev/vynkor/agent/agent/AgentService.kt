@@ -86,9 +86,13 @@ class AgentService : Service() {
     private val cleanupExecutor =
         Executors.newSingleThreadExecutor { r -> Thread(r, "vynkor-agent-cleanup") }
 
-    /** Live line shown in the foreground notification (updated by observer). */
+    /** Live title of the foreground notification (updated by observer). */
     @Volatile
     private var connectionLine: String? = null
+
+    /** The line under it: which computer, or why it does not answer. */
+    @Volatile
+    private var connectionDetail: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -116,7 +120,9 @@ class AgentService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> {
+            ACTION_STOP, ACTION_PAUSE -> {
+                // the user's Disconnect holds until they connect again
+                if (intent.action == ACTION_STOP) AppPrefs.setStayDisconnected(this, true)
                 stopAgent()
                 stopSelf()
                 return START_NOT_STICKY
@@ -184,6 +190,7 @@ class AgentService : Service() {
             profile.hostUrl.substringAfter("://").substringBefore(':')
         }
         connectionLine = getString(R.string.service_connecting)
+        connectionDetail = hostLabel
         a.setObserver(object : AgentObserver {
             override fun onStateChanged(connected: Boolean) {
                 AgentHolder.connectionState.value = connected
@@ -193,11 +200,10 @@ class AgentService : Service() {
                 // snapshot instead of waiting for the next 5% step.
                 if (connected) batteryEvents?.resend()
                 EventLog.push("agent", if (connected) "connected" else "reconnecting")
-                connectionLine = if (connected) {
-                    getString(R.string.service_connected_to, hostLabel)
-                } else {
-                    getString(R.string.service_reconnecting)
-                }
+                connectionLine = getString(
+                    if (connected) R.string.service_notification_title else R.string.service_reconnecting,
+                )
+                connectionDetail = hostLabel
                 updateNotification()
                 dev.vynkor.agent.WidgetSync.pushAll(this@AgentService)
             }
@@ -214,7 +220,8 @@ class AgentService : Service() {
                             val reason = unreachableReason(status.reason)
                             AgentHolder.hostStatus.value = HostStatus.Unreachable(reason)
                             EventLog.push("agent", "unreachable: ${status.reason}")
-                            connectionLine = getString(R.string.service_unreachable, reason)
+                            connectionLine = getString(R.string.service_unreachable_title)
+                            connectionDetail = reason
                             updateNotification()
                         }
                 }
@@ -250,7 +257,7 @@ class AgentService : Service() {
      * instead of a bare timeout.
      */
     private fun unreachableReason(raw: String): String = when {
-        !AgentPermissions.hasLocalNetwork(this) ->
+        AgentPermissions.lacksLocalNetwork(this, ProfileStore.active(this)) ->
             getString(R.string.local_network_permission_missing)
         else -> getString(HostError.classify(raw).reason)
     }
@@ -334,17 +341,17 @@ class AgentService : Service() {
         )
         val openIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, ChatActivity::class.java),
+            ChatActivity.open(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val newChatIntent = PendingIntent.getActivity(
             this, 1,
-            Intent(this, ChatActivity::class.java)
+            ChatActivity.open(this)
                 .putExtra(ChatActivity.EXTRA_NEW_CHAT, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = NotificationCompat.Builder(this, channel)
-            .setContentTitle(getString(R.string.service_notification_title))
+            .setContentTitle(connectionLine ?: getString(R.string.service_connecting))
             .setSmallIcon(R.drawable.ic_stat_vynkor)
             .setColor(androidx.core.content.ContextCompat.getColor(this, R.color.primary))
             .setContentIntent(openIntent)
@@ -353,7 +360,7 @@ class AgentService : Service() {
             .setOnlyAlertOnce(true)
             .setOngoing(true)
         if (detailed) {
-            builder.setContentText(connectionLine ?: getString(R.string.service_notification_text))
+            builder.setContentText(connectionDetail)
                 .addAction(0, getString(R.string.notification_new_chat), newChatIntent)
                 .addAction(0, getString(R.string.disconnect_button), stopIntent)
         }
@@ -374,11 +381,13 @@ class AgentService : Service() {
         }
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "dev.vynkor.agent.STOP"
+        private const val ACTION_PAUSE = "dev.vynkor.agent.PAUSE"
         private const val ACTION_RESTART = "dev.vynkor.agent.RESTART"
 
         fun start(context: Context, restart: Boolean = false) {
             // nothing to connect to; a foreground start that ends at once is a crash
             if (ProfileStore.active(context)?.cloud == true) return
+            AppPrefs.setStayDisconnected(context, false)
             EventLog.push("service", if (restart) "manual reconnect requested" else "start requested")
             val intent = Intent(context, AgentService::class.java)
             if (restart) intent.action = ACTION_RESTART
@@ -399,7 +408,9 @@ class AgentService : Service() {
             }
         }
 
+        /** The user's own Disconnect: remembered, see [AppPrefs.stayDisconnected]. */
         fun stop(context: Context) {
+            AppPrefs.setStayDisconnected(context, true)
             EventLog.push("service", "stop")
             context.startService(Intent(context, AgentService::class.java).setAction(ACTION_STOP))
         }
@@ -412,7 +423,7 @@ class AgentService : Service() {
         fun restartIfRunning(context: Context) {
             if (current == null) return
             if (ProfileStore.active(context)?.cloud == true) {
-                stop(context)
+                context.startService(Intent(context, AgentService::class.java).setAction(ACTION_PAUSE))
                 return
             }
             EventLog.push("service", "restart requested")

@@ -1,5 +1,6 @@
 package dev.vynkor.agent.caps
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -19,6 +20,7 @@ class LocationProviderImpl(context: Context) : LocationProvider {
     private val ctx = context.applicationContext
     private val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
+    @SuppressLint("MissingPermission") // isGranted() above
     override fun lastKnown(): Location? {
         if (!isGranted()) return null
         // Newest fix across providers — the first provider's cache could be

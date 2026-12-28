@@ -29,6 +29,7 @@ import com.google.android.material.snackbar.Snackbar
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityChatBinding
 import dev.vynkor.agent.agent.AgentHolder
+import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AiAgent
@@ -36,6 +37,7 @@ import dev.vynkor.agent.agent.AiClient
 import dev.vynkor.agent.agent.AiModel
 import dev.vynkor.agent.agent.AttachmentStore
 import dev.vynkor.agent.agent.Chat
+import dev.vynkor.agent.agent.ChatAlerts
 import dev.vynkor.agent.agent.ChatMessage
 import dev.vynkor.agent.agent.ChatRequests
 import dev.vynkor.agent.agent.ChatRequests.Reply
@@ -66,9 +68,12 @@ class ChatActivity : AppCompatActivity() {
     private val replyListener = ChatRequests.Listener { profileId, chatId, reply ->
         // another chat's reply goes to its own screen, or straight to the store
         val mine = profile?.id == profileId && chat.id == chatId
-        val ask = reply is Reply.Confirm && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-        if (mine || ask) onReply(profileId, chatId, reply) else binding.root.post { drawer.refresh() }
-        mine || ask
+        // a question needs someone to look at it; otherwise it waits, with a notification
+        val takes = if (reply is Reply.Confirm) {
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        } else mine
+        if (takes) onReply(profileId, chatId, reply) else binding.root.post { drawer.refresh() }
+        takes
     }
 
     private var hostModels: List<AiModel> = emptyList()
@@ -81,6 +86,10 @@ class ChatActivity : AppCompatActivity() {
         binding = { binding },
         chatId = { chat.id },
         onChanged = { updateComposerButtons() },
+        onAdded = { attachment ->
+            val blind = profile?.let { it.cloud || it.usesAgent } == true
+            if (attachment.isVideo || attachment.isImage && blind) snack(R.string.attachment_not_seen, Snackbar.LENGTH_LONG)
+        },
     )
 
     private val completion = ChatCompletion(this) { hostModels }
@@ -233,6 +242,7 @@ class ChatActivity : AppCompatActivity() {
             onTypingTap = { skipTypewriter() },
             onAttachmentTap = { chatId, attachment -> attachments.open(chatId, attachment) },
             onRetry = { retryAfterError(it) },
+            onDetails = { showErrorDetails(it) },
         )
         adapter.liveId = liveMessageId
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
@@ -290,7 +300,7 @@ class ChatActivity : AppCompatActivity() {
         binding.attachButton.setOnClickListener { attachments.showMenu() }
 
         binding.setUpHost.setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
+            startActivity(Intent(this, HostsActivity::class.java))
         }
 
         binding.approvalHistory.setOnClickListener { approvals.showHistory() }
@@ -328,10 +338,9 @@ class ChatActivity : AppCompatActivity() {
         }
         restoreState(savedInstanceState)
         WidgetSync.pushAll(this)
-        intent?.getStringExtra(EXTRA_CHAT_ID)?.let { chatId ->
-            profile?.let { p -> ChatStore.load(this, p.id, chatId) }?.let { loadChat(it) }
-        }
-        applySharedText(savedInstanceState == null)
+        // a recreated screen keeps the chat it had, whatever it was opened with
+        if (savedInstanceState == null) openRequestedChat(intent)
+        if (savedInstanceState == null) applySharedText()
         val showHistory = savedInstanceState?.getBoolean(STATE_HISTORY_VISIBLE)
             ?: intent.getBooleanExtra(EXTRA_SHOW_HISTORY, false)
         if (showHistory) historyPanel.open()
@@ -389,24 +398,56 @@ class ChatActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         tryRunAutoAction()
-        val current = ProfileStore.active(this)
-        if (current?.id != profile?.id) {
-            profile = current
-            hostModels = emptyList()
-            hostAgents = emptyList()
-            AgentService.restartIfRunning(this)
-            // Different host — its chats have nothing to do with the query.
-            drawer.search("")
-            loadChat(null)
-        } else {
-            profile = current
-        }
+        syncProfile()
+        syncChat()
+        ChatAlerts.seen(this, chat.id)
         refreshModelChip()
         updateHostState()
         drawer.refresh()
         updateWelcome()
         autoConnect()
         if (AppLock.unlocked) approvals.showPending()
+    }
+
+    /** The active computer may have been switched on another screen. */
+    private fun syncProfile() {
+        val current = ProfileStore.active(this)
+        val previous = profile
+        profile = current
+        if (current?.id == previous?.id) return
+        hostModels = emptyList()
+        hostAgents = emptyList()
+        AgentService.restartIfRunning(this)
+        // Different host — its chats have nothing to do with the query.
+        drawer.search("")
+        // without a computer only a draft can be here (shared text): it stays
+        if (previous != null) loadChat(null)
+    }
+
+    /**
+     * Takes the open chat from the store, which is what counts: Home, another
+     * window or a background reply may have added to it, Settings may have
+     * cleared it. Every write starts from here, or it would undo theirs.
+     */
+    private fun syncChat() {
+        val stored = profile?.let { ChatStore.load(this, it.id, chat.id) }
+        when {
+            stored == chat -> Unit
+            stored != null -> {
+                chat = stored
+                skipTypewriter()
+                adapter.submit(chat.messages)
+                renderPartial(ChatRequests.partial.value)
+                refreshTitle()
+                updateWelcome()
+            }
+            chat.messages.isNotEmpty() -> loadChat(null)
+        }
+    }
+
+    private fun openRequestedChat(from: Intent?) {
+        val chatId = from?.getStringExtra(EXTRA_CHAT_ID) ?: return
+        profile?.let { p -> ChatStore.load(this, p.id, chatId) }?.let { loadChat(it) }
     }
 
     /** R-18: rotation recreates the activity — keep the open chat + draft. */
@@ -427,9 +468,8 @@ class ChatActivity : AppCompatActivity() {
     }
 
     /** Share-into-app: text shared from other apps lands in the composer.
-     *  Cold start only — a recreated activity must keep its restored draft. */
-    private fun applySharedText(coldStart: Boolean) {
-        if (!coldStart) return
+     *  Not for a recreated activity: it must keep its restored draft. */
+    private fun applySharedText() {
         val shared = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> intent?.getStringExtra(EXTRA_PROMPT)
@@ -474,12 +514,11 @@ class ChatActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_NEW_CHAT, false)) {
-            loadChat(null)
-        }
-        intent.getStringExtra(EXTRA_CHAT_ID)?.let { chatId ->
-            profile?.let { p -> ChatStore.load(this, p.id, chatId) }?.let { loadChat(it) }
-        }
+        setIntent(intent)
+        syncProfile()
+        if (intent.getBooleanExtra(EXTRA_NEW_CHAT, false) || intent.action == Intent.ACTION_SEND) loadChat(null)
+        openRequestedChat(intent)
+        applySharedText()
         if (intent.getBooleanExtra(EXTRA_SHOW_HISTORY, false)) historyPanel.open()
         intent.getStringExtra(EXTRA_AUTO_ACTION)?.let { pendingAutoAction = it }
         tryRunAutoAction()
@@ -657,7 +696,7 @@ class ChatActivity : AppCompatActivity() {
     /** Tries to reach the last active host as soon as the app opens. */
     private fun autoConnect() {
         if (profile != null && AgentHolder.agent == null) {
-            connection.start()
+            connection.start(explicit = false)
         }
     }
 
@@ -679,7 +718,11 @@ class ChatActivity : AppCompatActivity() {
         // chats are created from the project screen.
         chat = loaded ?: Chat()
         adapter.chatId = chat.id
-        adapter.submit(chat.messages)
+        val highlight = pendingHighlightMessageId != null
+        adapter.submit(chat.messages) {
+            // the list keeps the place it had in the previous chat
+            if (!highlight && adapter.itemCount > 0) binding.messages.scrollToPosition(adapter.itemCount - 1)
+        }
         refreshTitle()
         updateWelcome()
         setBusyUi()
@@ -726,27 +769,10 @@ class ChatActivity : AppCompatActivity() {
         val text = input.text?.toString()?.trim().orEmpty()
         if (busy) return
         if (text.isEmpty() && attachments.isEmpty) return
-        if (profile != null && profile?.cloud != true && !AgentHolder.connectionState.value) {
-            val status = AgentHolder.hostStatus.value
-            val message = when (status) {
-                is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
-                HostStatus.Connecting -> getString(R.string.status_connecting)
-                HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
-                else -> getString(R.string.not_connected)
-            }
-            val feedback = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
-            if (status !is HostStatus.Connecting) {
-                feedback.setAction(R.string.retry) {
-                    connection.start(retry = AgentHolder.agent != null)
-                }
-            }
-            feedback.show()
-            return
-        }
-        // Checked before the composer is cleared: a config error used to eat
-        // the typed text.
-        aiConfigErrorOrNull()?.let {
-            snack(it)
+        syncChat()
+        if (!canAskNow()) return
+        if (profile?.usesAgent == true) AiClient.goalLimit(text)?.let {
+            snack(getString(R.string.message_too_long, it), Snackbar.LENGTH_LONG)
             return
         }
         skipTypewriter()
@@ -763,6 +789,33 @@ class ChatActivity : AppCompatActivity() {
         }
 
         requestCompletion()
+        AgentPermissions.askNotifications(this)
+    }
+
+    /** Checked before anything is changed; says what is in the way and offers the way out. */
+    private fun canAskNow(): Boolean {
+        if (profile != null && profile?.cloud != true && !AgentHolder.connectionState.value) {
+            val status = AgentHolder.hostStatus.value
+            val message = when (status) {
+                is HostStatus.Unreachable -> getString(R.string.status_unreachable_fmt, status.reason)
+                HostStatus.Connecting -> getString(R.string.status_connecting)
+                HostStatus.Reconnecting -> getString(R.string.status_reconnecting)
+                else -> getString(R.string.not_connected)
+            }
+            val feedback = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+            if (status !is HostStatus.Connecting) {
+                feedback.setAction(R.string.retry) {
+                    connection.start(retry = AgentHolder.agent != null)
+                }
+            }
+            feedback.show()
+            return false
+        }
+        aiConfigErrorOrNull()?.let {
+            snack(it)
+            return false
+        }
+        return true
     }
 
     /** Null when a completion request may go out, error text otherwise. */
@@ -800,7 +853,7 @@ class ChatActivity : AppCompatActivity() {
     private fun onReply(profileId: String, chatId: String, reply: Reply) {
         when (reply) {
             is Reply.Text -> deliver(profileId, chatId, ChatMessage("assistant", reply.content), reveal = !reply.streamed)
-            is Reply.Error -> deliver(profileId, chatId, ChatMessage("error", reply.message))
+            is Reply.Error -> deliver(profileId, chatId, ChatMessage("error", reply.message, details = reply.details))
             is Reply.Confirm -> approvals.showPending()
         }
     }
@@ -811,18 +864,15 @@ class ChatActivity : AppCompatActivity() {
      */
     private fun deliver(profileId: String, chatId: String, message: ChatMessage, reveal: Boolean = true) {
         if (profile?.id == profileId && chat.id == chatId) {
+            syncChat()
+            if (chat.id != chatId) return // deleted meanwhile
             // a streamed reply replaces the live bubble with a taller one
             // (footer added); follow it or the buttons end up below the fold
             appendMessage(message, scrollToEnd = !reveal)
             if (reveal) typewriterReveal(message)
             return
         }
-        val stored = ChatStore.load(this, profileId, chatId) ?: return
-        ChatStore.save(
-            this,
-            profileId,
-            stored.copy(messages = stored.messages + message, updatedAt = System.currentTimeMillis()),
-        )
+        ChatStore.append(this, profileId, chatId, message)
         drawer.refresh()
     }
 
@@ -891,48 +941,86 @@ class ChatActivity : AppCompatActivity() {
         drawer.refresh()
     }
 
+    /** A changed question gets a new answer; what followed the old one goes. */
     private fun editMessage(message: ChatMessage) {
+        if (busy) {
+            snack(R.string.home_busy)
+            return
+        }
         askText(
             R.string.edit_message,
             R.string.edit_message_hint,
             message.content,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
         ) { text ->
-            if (text.isEmpty()) return@askText
-            speech.stop()
-            // timestamp bump so DiffUtil's content check sees the change
-            updateMessages { list ->
-                list.map { if (it.id == message.id) it.copy(content = text, timestamp = System.currentTimeMillis()) else it }
+            if (text.isEmpty() || text == message.content || busy || !canAskNow()) return@askText
+            syncChat()
+            val idx = chat.messages.indexOfFirst { it.id == message.id }
+            if (idx < 0) return@askText
+            confirmDropping(chat.messages.drop(idx + 1).any { it.role == "user" }) {
+                speech.stop()
+                // timestamp bump so DiffUtil's content check sees the change
+                val edited = message.copy(content = text, timestamp = System.currentTimeMillis())
+                updateMessages { it.take(idx) + edited }
+                requestCompletion()
             }
         }
     }
 
+    /** Asks first when [needed]: the messages below are about to be removed. */
+    private fun confirmDropping(needed: Boolean, action: () -> Unit) {
+        if (!needed) return action()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.drop_later_title)
+            .setMessage(R.string.drop_later_message)
+            .setPositiveButton(R.string.continue_button) { _, _ -> if (!busy) action() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun deleteMessage(message: ChatMessage) {
         speech.stop()
+        syncChat()
+        val chatId = chat.id
+        val at = chat.messages.indexOfFirst { it.id == message.id }
+        if (at < 0) return
         updateMessages { list -> list.filterNot { it.id == message.id } }
+        Snackbar.make(binding.root, R.string.message_deleted, UNDO_MS)
+            .setAnchorView(binding.composerCard)
+            .setAction(R.string.undo) {
+                if (chat.id != chatId) return@setAction
+                syncChat()
+                updateMessages { it.toMutableList().apply { add(at.coerceAtMost(size), message) } }
+            }
+            .show()
+    }
+
+    private fun showErrorDetails(message: ChatMessage) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.error_details)
+            .setMessage(message.details)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.copy_message) { _, _ -> copyMessage(message.copy(content = message.details)) }
+            .show()
     }
 
     /** Drops the reply and everything after it, then re-asks with the rest. */
     private fun regenerateAt(message: ChatMessage) {
-        if (busy || message.role != "assistant") return
-        aiConfigErrorOrNull()?.let {
-            snack(it)
-            return
-        }
-        speech.stop()
+        if (busy || message.role != "assistant" || !canAskNow()) return
+        syncChat()
         val idx = chat.messages.indexOfFirst { it.id == message.id }
         if (idx < 0) return
-        updateMessages { it.take(idx) }
-        requestCompletion()
+        confirmDropping(idx < chat.messages.lastIndex) {
+            speech.stop()
+            updateMessages { it.take(idx) }
+            requestCompletion()
+        }
     }
 
     /** Error bubble Retry: drop the failed turn and ask again. */
     private fun retryAfterError(message: ChatMessage) {
-        if (busy || message.role != "error") return
-        aiConfigErrorOrNull()?.let {
-            snack(it)
-            return
-        }
+        if (busy || message.role != "error" || !canAskNow()) return
+        syncChat()
         val idx = chat.messages.indexOfFirst { it.id == message.id }
         if (idx < 0) return
         updateMessages { it.take(idx) }
@@ -1210,6 +1298,14 @@ class ChatActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val UNDO_MS = 8_000
+        /**
+         * The way to this screen. There is one of it: a second copy would hold
+         * its own, older version of the same chat.
+         */
+        fun open(context: Context): Intent = Intent(context, ChatActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
         private const val STATE_PENDING_AUTO_ACTION = "state_pending_auto_action"
         private const val STATE_HISTORY_VISIBLE = "state_history_visible"
         private const val STATE_DRAFT = "state_draft"

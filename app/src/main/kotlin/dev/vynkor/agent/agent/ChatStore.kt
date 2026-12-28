@@ -23,7 +23,8 @@ import java.util.concurrent.Executors
  *   parse+serialize of the whole store on the UI thread per message);
  * - a corrupted store is quarantined (raw value moved to a `corrupt_<ts>_`
  *   key), never silently wiped;
- * - each write keeps the previous raw value under a `<profileId>_bak` key.
+ * - each write keeps the previous raw value under a `<profileId>_bak` key,
+ *   except a deletion: what the user deleted must not stay on disk.
  *
  * Older app versions stored a bare JSON array of `{role, content}` messages
  * under the same key; that shape is migrated into a single `Chat` on load.
@@ -83,26 +84,48 @@ object ChatStore {
         }
     }
 
+    /**
+     * Adds [message] to the chat as it is stored now, whatever copy a screen
+     * holds. Null when the chat is gone (deleted or cleared meanwhile).
+     */
+    fun append(context: Context, profileId: String, chatId: String, message: ChatMessage): Chat? =
+        synchronized(lock) {
+            val stored = load(context, profileId, chatId) ?: return null
+            val updated = stored.copy(
+                messages = stored.messages + message,
+                updatedAt = System.currentTimeMillis(),
+            )
+            save(context, profileId, updated)
+            updated
+        }
+
     fun delete(context: Context, profileId: String, chatId: String) {
         synchronized(lock) {
             ensureLoaded(context, profileId)
             if (cache.getValue(profileId).removeAll { it.id == chatId }) {
-                scheduleWrite(context, profileId)
+                scheduleWrite(context, profileId, forget = true)
                 AttachmentStore.deleteChatDir(context, chatId)
             }
         }
     }
 
-    /** Drops every chat of [profileId] (Settings -> Data -> Clear history). */
+    /**
+     * Drops every chat of [profileId] (Settings -> Data -> Clear history),
+     * the previous-value and quarantined copies included.
+     */
     fun clear(context: Context, profileId: String) {
         synchronized(lock) {
             ensureLoaded(context, profileId)
             val chats = cache.getValue(profileId)
-            if (chats.isNotEmpty()) {
-                chats.forEach { AttachmentStore.deleteChatDir(context, it.id) }
-                chats.clear()
-                scheduleWrite(context, profileId)
-            }
+            chats.forEach { AttachmentStore.deleteChatDir(context, it.id) }
+            chats.clear()
+            scheduleWrite(context, profileId, forget = true)
+        }
+        val app = context.applicationContext
+        io.execute {
+            val p = prefs(app)
+            val stale = p.all.keys.filter { it.startsWith(QUARANTINE_PREFIX) && it.endsWith("_$profileId") }
+            if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.commit()
         }
     }
 
@@ -266,9 +289,10 @@ object ChatStore {
     /**
      * Caller holds [lock]. Serializing happens on the IO thread under the
      * same lock, so the snapshot is consistent and the calling (often main)
-     * thread only pays for the cache mutation.
+     * thread only pays for the cache mutation. [forget] also drops the
+     * previous value: it holds what was just deleted.
      */
-    private fun scheduleWrite(context: Context, profileId: String) {
+    private fun scheduleWrite(context: Context, profileId: String, forget: Boolean = false) {
         val app = context.applicationContext
         io.execute {
             val json: String? = synchronized(lock) {
@@ -289,7 +313,9 @@ object ChatStore {
             // right after a reply could lose the message.
             p.edit()
                 .putString(profileId, json)
-                .putString(profileId + BAK_SUFFIX, previous)
+                .apply {
+                    if (forget) remove(profileId + BAK_SUFFIX) else putString(profileId + BAK_SUFFIX, previous)
+                }
                 .commit()
         }
     }
@@ -341,6 +367,7 @@ object ChatStore {
                 .put("role", m.role)
                 .put("content", m.content)
                 .put("timestamp", m.timestamp)
+            if (m.details.isNotEmpty()) msgJson.put("details", m.details)
             if (m.attachments.isNotEmpty()) {
                 val atts = JSONArray()
                 m.attachments.forEach { a ->
@@ -389,6 +416,7 @@ object ChatStore {
                         content = m.optString("content"),
                         timestamp = m.optLong("timestamp", System.currentTimeMillis()),
                         attachments = attachments,
+                        details = m.optString("details"),
                     ),
                 )
             }

@@ -87,7 +87,6 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/setup_manual_button"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:text="@string/pair_link_button" />
     </LinearLayout>
 </LinearLayout>

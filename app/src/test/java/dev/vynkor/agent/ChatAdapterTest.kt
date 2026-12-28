@@ -80,4 +80,28 @@ class ChatAdapterTest {
         val text = row.findViewById<TextView>(R.id.messageText).text.toString()
         assertTrue(text, text.contains("red,\nviolets"))
     }
+
+    // Matcher.appendReplacement(StringBuilder) is Android 14+: a code block crashed the chat on 13.
+    @Test
+    @Config(sdk = [33])
+    fun `a code block gets one copy link on Android 13`() {
+        val marked = ChatAdapter.withCopyMarkers("a\n```kotlin\nval x = \"$1\"\n```\nb", "Copy")
+        assertEquals(1, Regex("vynkor-copy://").findAll(marked).count())
+        assertTrue(marked, marked.contains("```\n[⧉ Copy](vynkor-copy://"))
+        assertTrue(marked, marked.contains("$1") && marked.endsWith("\nb"))
+    }
+
+    @Test
+    fun `an answer is revealed without raw markdown`() {
+        val message = ChatMessage("assistant", "## Title\n\nSome **bold** words here")
+        val adapter = adapter()
+        val row = bindRow(adapter, message)
+        adapter.startTyping(message)
+        adapter.stepTyping(message.id, message.content.length - 4)
+        val holder = adapter.onCreateViewHolder(FrameLayout(row.context), 0)
+        adapter.onBindViewHolder(holder, 0)
+        val text = holder.itemView.findViewById<TextView>(R.id.messageText).text.toString()
+        assertTrue(text, text.startsWith("Title") && !text.contains("#") && !text.contains("*"))
+        assertTrue(text, !text.endsWith("here"))
+    }
 }

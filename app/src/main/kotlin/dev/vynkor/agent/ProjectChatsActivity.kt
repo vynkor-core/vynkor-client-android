@@ -44,10 +44,7 @@ class ProjectChatsActivity : AppCompatActivity() {
 
         adapter = ChatListAdapter(
             onOpen = { chat, _ ->
-                startActivity(
-                    Intent(this, ChatActivity::class.java)
-                        .putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id),
-                )
+                startActivity(ChatActivity.open(this).putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id))
             },
             onLongPress = { chat -> showChatMenu(chat) },
         )
@@ -68,10 +65,7 @@ class ProjectChatsActivity : AppCompatActivity() {
         binding.newChat.setOnClickListener {
             val chat = Chat(projectId = projectId)
             ChatStore.save(this, profileId, chat)
-            startActivity(
-                Intent(this, ChatActivity::class.java)
-                    .putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id),
-            )
+            startActivity(ChatActivity.open(this).putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id))
             finish()
         }
 

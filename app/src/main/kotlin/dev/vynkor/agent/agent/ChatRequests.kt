@@ -30,8 +30,15 @@ object ChatRequests {
     sealed interface Reply {
         /** [streamed]: already shown live via [partial] — no typewriter. */
         data class Text(val content: String, val streamed: Boolean = false) : Reply
-        data class Confirm(val goalId: String, val tool: String, val approvalStep: Int? = null) : Reply
-        data class Error(val message: String) : Reply
+        /** [params]: the tool's arguments as JSON; null when the host did not tell them. */
+        data class Confirm(
+            val goalId: String,
+            val tool: String,
+            val approvalStep: Int? = null,
+            val params: String? = null,
+        ) : Reply
+        /** [details]: the raw error behind a readable [message]. */
+        data class Error(val message: String, val details: String = "") : Reply
     }
 
     data class InFlight(val profileId: String, val chatId: String)
@@ -148,19 +155,25 @@ object ChatRequests {
         pendingConfirm?.takeIf { it.confirm.goalId == goalId && it.confirm.approvalStep == approvalStep }?.also { pendingConfirm = null }
 
     private fun deliver(app: Context, profileId: String, chatId: String, reply: Reply) {
-        if (reply is Reply.Error) EventLog.push("ai", "completion failed: ${reply.message}")
+        if (reply is Reply.Error) EventLog.push("ai", "completion failed: ${reply.details.ifEmpty { reply.message }}")
         if (reply is Reply.Confirm) pendingConfirm = PendingConfirm(profileId, chatId, reply)
-        if (listeners.toList().any { it.onReply(profileId, chatId, reply) }) return
+        val taken = listeners.toList().any { it.onReply(profileId, chatId, reply) }
+        if (!taken) keep(app, profileId, chatId, reply)
+        val away = ChatAlerts.inBackground()
+        when (reply) {
+            is Reply.Text -> if (away) ChatAlerts.answered(app, profileId, chatId, reply.content)
+            is Reply.Error -> if (away) ChatAlerts.answered(app, profileId, chatId, reply.message)
+            is Reply.Confirm -> if (away || !taken) ChatAlerts.approvalNeeded(app, chatId)
+        }
+    }
+
+    /** No screen shows the chat: the reply goes straight into it. */
+    private fun keep(app: Context, profileId: String, chatId: String, reply: Reply) {
         val message = when (reply) {
             is Reply.Text -> ChatMessage("assistant", reply.content)
-            is Reply.Error -> ChatMessage("error", reply.message)
+            is Reply.Error -> ChatMessage("error", reply.message, details = reply.details)
             is Reply.Confirm -> return // parked in pendingConfirm
         }
-        val stored = ChatStore.load(app, profileId, chatId) ?: return
-        ChatStore.save(
-            app,
-            profileId,
-            stored.copy(messages = stored.messages + message, updatedAt = System.currentTimeMillis()),
-        )
+        ChatStore.append(app, profileId, chatId, message)
     }
 }

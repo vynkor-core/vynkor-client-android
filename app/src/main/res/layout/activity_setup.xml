@@ -73,127 +73,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Step 1: manual host entry -->
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="@dimen/screen_gutter"
-            android:paddingVertical="24dp">
-
-            <TextView
-                style="@style/VynkorScreenHeading"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_title" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:hint="@string/profile_name_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualName"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/host_url_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualHostUrl"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textUri" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/device_id_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualDeviceId"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/user_id_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualUserId"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/device_token_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualJwt"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/VynkorFormField"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/host_secret_hint">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/manualSecret"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/manualSave"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/save_button" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/manualBack"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:text="@string/back" />
-        </LinearLayout>
-    </ScrollView>
-
-    <!-- Step 2: progressive permissions -->
+    <!-- Step 1: permissions -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -238,7 +118,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Step 3: first connection -->
+    <!-- Step 2: first connection -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -302,7 +182,7 @@
             android:text="@string/back" />
     </LinearLayout>
 
-    <!-- Step 4: where the QR code is, right before scanning it -->
+    <!-- Step 3: where the QR code is, right before scanning it -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -340,11 +220,11 @@
             app:iconSize="26dp"
             android:text="@string/scan_button" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/wizardManual"
+            android:id="@+id/wizardLink"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_manual_button" />
+            android:text="@string/pair_link_button" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/guideBack"
             style="@style/Widget.Material3.Button.TextButton"

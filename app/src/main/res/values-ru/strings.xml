@@ -4,9 +4,7 @@
     <string name="notification_listener_label">Уведомления Vynkor Orb</string>
     <string name="service_channel_name">Подключение Vynkor</string>
     <string name="service_notification_title">Подключено к компьютеру</string>
-    <string name="service_notification_text">Агент устройства работает</string>
     <string name="service_connecting">Подключение…</string>
-    <string name="service_connected_to">Подключено к %1$s</string>
     <string name="service_reconnecting">Переподключение…</string>
 
     <string name="status_disconnected">Отключено</string>
@@ -26,7 +24,7 @@
     <string name="scan_button">Сканировать QR-код</string>
     <string name="scan_prompt">Наведите на QR-код в Vynkor на компьютере</string>
     <string name="scan_cancelled">Сканирование отменено</string>
-    <string name="camera_denied">Нет доступа к камере — разрешите его, чтобы сканировать QR паринга</string>
+    <string name="camera_denied">Нет доступа к камере. Разрешите его в настройках или вставьте ссылку.</string>
     <string name="open_settings">Настройки</string>
     <string name="paired_and_connected">Сопряжено с %1$s</string>
     <string name="no_profile">Нет профиля</string>
@@ -38,15 +36,15 @@
     <string name="delete_profile">Удалить</string>
     <string name="active_profile_label">Активен</string>
 
-    <string name="profile_title">Профиль хоста</string>
-    <string name="profile_name_hint">Имя профиля</string>
-    <string name="host_url_hint">URL хоста (wss://host:port)</string>
+    <string name="profile_title">Компьютер</string>
+    <string name="profile_name_hint">Название</string>
+    <string name="host_url_hint">Адрес (wss://host:port)</string>
     <string name="device_id_hint">ID устройства (совпадает с JWT sub)</string>
     <string name="user_id_hint">ID пользователя</string>
     <string name="device_token_hint">JWT устройства</string>
     <string name="host_secret_hint">jwt_secret хоста</string>
     <string name="save_button">Сохранить</string>
-    <string name="host_url_required">Укажите URL хоста</string>
+    <string name="host_url_required">Укажите адрес</string>
     <string name="model_fallback">llama3.2</string>
 
     <string name="chats_title">Чаты</string>
@@ -60,7 +58,7 @@
     <string name="unpin_chat">Открепить</string>
     <string name="edit_message">Изменить</string>
     <string name="delete_message">Удалить</string>
-    <string name="regenerate_reply">Перегенерировать</string>
+    <string name="regenerate_reply">Ответить заново</string>
     <string name="edit_message_hint">Текст сообщения</string>
     <string name="export_chat">Экспортировать чат</string>
     <string name="export_role_user">Вы</string>
@@ -110,8 +108,8 @@
     <string name="host_ai_unavailable">Список моделей недоступен: %1$s</string>
     <string name="retry">Повторить</string>
     <string name="tts_unavailable">Синтез речи недоступен</string>
-    <string name="ai_not_configured">В профиле хоста не заданы модель или api_key_env</string>
-    <string name="ai_error">Ошибка запроса к ИИ</string>
+    <string name="ai_not_configured">Модель ИИ не выбрана. Нажмите на название чата, чтобы выбрать, или настройте её в Vynkor на компьютере.</string>
+    <string name="ai_error">Не получилось получить ответ. Попробуйте ещё раз.</string>
     <string name="typing">Печатает…</string>
     <string name="copied">Скопировано</string>
     <string name="copy_message">Копировать сообщение</string>
@@ -127,7 +125,7 @@
     <string name="biometric_unlock_title">Разблокировать Vynkor Orb</string>
     <string name="biometric_unlock_subtitle">Приложение хранит доступы к компьютеру и данные устройства</string>
     <string name="locked_subtitle">Введите PIN или приложите палец</string>
-    <string name="use_fingerprint">Использовать отпечаток</string>
+    <string name="use_fingerprint">Отпечаток</string>
     <string name="unlock_button">Разблокировать</string>
     <string name="pin_wrong">Неверный PIN</string>
     <string name="too_many_attempts">Слишком много попыток</string>
@@ -136,8 +134,8 @@
     <string name="security_title">Безопасность</string>
     <string name="hosts_title">Компьютеры</string>
     <string name="notifications_title">Уведомления</string>
-    <string name="notif_filter_all_forwarded">Все приложения пересылаются на компьютер</string>
-    <string name="notif_filter_muted_fmt">Заглушённых приложений: %d</string>
+    <string name="notif_filter_all_forwarded">Уведомления всех приложений пересылаются на компьютер</string>
+    <string name="notif_filter_muted_fmt">Не пересылаются приложений: %d</string>
     <string name="appearance_title">Внешний вид</string>
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
@@ -164,7 +162,6 @@
     <string name="data_export">Сохранить резервную копию…</string>
     <string name="data_import">Восстановить из копии…</string>
     <string name="data_clear_history">Очистить историю чатов</string>
-    <string name="data_clear_confirm_fmt">Удалить %d чатов на всех компьютерах? Действие необратимо.</string>
     <string name="data_history_empty">Чатов для очистки нет</string>
     <string name="data_restore_confirm_fmt">Заменить все данные на устройстве этой копией?\n\nПрофилей: %1$d · чатов: %2$d · проектов: %3$d</string>
     <string name="data_saved">Копия сохранена</string>
@@ -190,11 +187,9 @@
     <string name="pin_section_title">PIN-код</string>
     <string name="pin_new_hint">Новый PIN (минимум 4 цифры)</string>
     <string name="pin_save">Сохранить PIN</string>
-    <string name="pin_remove">Убрать</string>
     <string name="pin_state_set">PIN задан — подойдёт он или отпечаток</string>
     <string name="pin_state_absent">PIN не задан — только отпечаток</string>
     <string name="pin_saved">PIN сохранён</string>
-    <string name="pin_removed">PIN убран</string>
     <string name="pin_too_short">PIN должен быть не короче 4 цифр</string>
     <string name="relock_label">Повторный запрос разблокировки через минуты в фоне</string>
 
@@ -208,11 +203,9 @@
     <string name="mic_start_failed">Не удалось начать запись</string>
 
     <string name="pair_confirm_title">Подключиться к новому компьютеру?</string>
-    <string name="pair_confirm_message">Хост: %1$s\nID устройства: %2$s\n\nПродолжайте, только если отсканировали QR сами или доверяете источнику.</string>
+    <string name="pair_confirm_message">Адрес: %1$s\n\nКомпьютер сможет пользоваться всем, что вы разрешите в «Возможностях». Продолжайте, только если это ваш компьютер.</string>
     <string name="pair_confirm_yes">Подключиться</string>
     <string name="pair_confirm_no">Отмена</string>
-    <string name="pair_ticket_device">новое, выдаст хост</string>
-    <string name="pair_ticket_failed">Не удалось подключиться: %1$s</string>
 
     <!-- Quick settings tile -->
     <string name="tile_label">Vynkor Orb</string>
@@ -241,31 +234,26 @@
 
     <!-- Capabilities-permissions screen -->
     <string name="caps_permissions_title">Возможности</string>
-    <string name="caps_subtitle_fmt">Гео/микрофон/контакты: включено %1$d из %2$d</string>
-    <string name="caps_permissions_hint">Данные уходят на компьютер только при выданном разрешении. Выдавайте по мере надобности: без остальных приложение работает.</string>
-    <string name="perm_row_subtitle_fmt">%1$s · %2$s</string>
-    <string name="perm_on">вкл</string>
-    <string name="perm_off">выкл</string>
-    <string name="perm_already_granted_title">Уже выдано</string>
-    <string name="perm_already_granted_body">Возможность активна: компьютер может пользоваться ею прямо сейчас.</string>
+    <string name="caps_subtitle_fmt">Разрешено: %1$d из %2$d</string>
+    <string name="caps_permissions_hint">Что помощник может делать с вашим телефоном. Включайте то, что нужно: остальное работает и так.</string>
     <string name="perm_location_title">Геолокация</string>
-    <string name="perm_location_subtitle">гео и названия сетей Wi-Fi</string>
+    <string name="perm_location_subtitle">Где находится телефон и названия сетей Wi-Fi</string>
     <string name="perm_contacts_title">Контакты</string>
-    <string name="perm_contacts_subtitle">поиск контактов по имени</string>
+    <string name="perm_contacts_subtitle">Находить номер по имени</string>
     <string name="perm_mic_title">Микрофон</string>
-    <string name="perm_mic_subtitle">диктовка и трансляция микрофона хосту</string>
+    <string name="perm_mic_subtitle">Говорить вместо того, чтобы печатать</string>
     <string name="perm_sms_title">SMS</string>
-    <string name="perm_sms_subtitle">чтение входящих для ИИ хоста</string>
+    <string name="perm_sms_subtitle">Искать в полученных сообщениях</string>
     <string name="perm_calls_title">Журнал звонков</string>
-    <string name="perm_calls_subtitle">недавние вызовы: имена и длительность</string>
+    <string name="perm_calls_subtitle">Недавние звонки: кто, когда и сколько</string>
     <string name="perm_calendar_title">Календарь</string>
-    <string name="perm_calendar_subtitle">предстоящие события; хост может добавлять свои</string>
+    <string name="perm_calendar_subtitle">Видеть ваши события и добавлять новые</string>
     <string name="perm_bluetooth_title">Устройства рядом</string>
-    <string name="perm_bluetooth_subtitle">список сопряжённых Bluetooth-устройств</string>
+    <string name="perm_bluetooth_subtitle">Видеть подключённые Bluetooth-устройства</string>
     <string name="perm_write_settings_title">Изменение системных настроек</string>
-    <string name="perm_write_settings_subtitle">управление яркостью с хоста</string>
+    <string name="perm_write_settings_subtitle">Менять яркость экрана</string>
     <string name="perm_dnd_title">Режим «Не беспокоить»</string>
-    <string name="perm_dnd_subtitle">переключение DND и беззвучного режима с хоста</string>
+    <string name="perm_dnd_subtitle">Включать и выключать тишину</string>
 
     <!-- Chat attachments -->
     <string name="attach_button">Прикрепить файл</string>
@@ -314,21 +302,14 @@
 
     <!-- Onboarding wizard -->
     <string name="setup_welcome_body">Подключите телефон к компьютеру с Vynkor: ИИ сможет использовать микрофон, камеру, геолокацию и другое. Что разрешить, решаете вы.</string>
-    <string name="setup_manual_button">Ввести вручную</string>
     <string name="setup_skip_button">Позже</string>
     <string name="setup_perms_title">Разрешения</string>
-    <string name="setup_perms_hint">Всё здесь необязательно. Без разрешения соответствующая возможность выключена — остальное работает как обычно.</string>
+    <string name="setup_perms_hint">Всё это необязательно. Остальное можно разрешить потом: Настройки → Возможности.</string>
     <string name="setup_perms_continue">Продолжить</string>
-    <string name="wizard_perm_camera_title">Камера</string>
-    <string name="wizard_perm_camera_subtitle">QR-паринг и съёмка фото</string>
-    <string name="wizard_perm_location_title">Геолокация</string>
-    <string name="wizard_perm_location_subtitle">гео и названия сетей Wi-Fi</string>
     <string name="wizard_perm_mic_title">Микрофон</string>
-    <string name="wizard_perm_mic_subtitle">диктовка и голосовой чат</string>
-    <string name="wizard_perm_contacts_title">Контакты</string>
-    <string name="wizard_perm_contacts_subtitle">поиск контактов по имени</string>
+    <string name="wizard_perm_mic_subtitle">Говорить вместо того, чтобы печатать</string>
     <string name="wizard_perm_notif_title">Уведомления</string>
-    <string name="wizard_perm_notif_subtitle">показывать статус подключения</string>
+    <string name="wizard_perm_notif_subtitle">Узнавать, когда ответ готов</string>
     <string name="wizard_perm_granted">Выдано</string>
     <string name="wizard_perm_missing">Нажмите, чтобы выдать</string>
     <string name="setup_done_title">Готово!</string>
@@ -347,21 +328,17 @@
     <string name="host_err_rejected">он не принял это устройство, привяжите заново</string>
     <string name="host_err_bad_address">неверный адрес</string>
     <string name="host_err_unknown">не удалось подключиться</string>
-    <string name="service_unreachable">Компьютер не отвечает: %1$s</string>
-    <string name="local_network_permission_missing">нет разрешения «Устройства поблизости» (локальная сеть) — выдайте его в настройках приложения</string>
+    <string name="local_network_permission_missing">нет доступа к домашней сети, разрешите «Устройства поблизости» в настройках приложения</string>
     <string name="chat_target_agent">Агент</string>
     <string name="chat_target_agent_hint">планирует и пользуется инструментами на компьютере</string>
     <string name="chat_target_models_header">Модели (плагин ai, без инструментов)</string>
-    <string name="agent_confirm_title">Агент хочет выполнить инструмент</string>
-    <string name="agent_confirm_message">Инструмент: %1$s\n\nРазрешить?</string>
     <string name="agent_confirm_allow">Разрешить</string>
     <string name="agent_confirm_deny">Отклонить</string>
-    <string name="agent_goal_declined">Отклонено: %1$s</string>
+    <string name="agent_goal_declined">Действие отклонено.</string>
     <string name="agent_goal_max_steps">Агент исчерпал шаги, не дав ответа.</string>
-    <string name="agent_goal_failed">Ошибка агента: %1$s</string>
     <string name="agent_goal_empty">Агент завершил работу без ответа.</string>
-    <string name="wizard_perm_lan_title">Локальная сеть</string>
-    <string name="wizard_perm_lan_subtitle">связь с хостом в вашей Wi‑Fi сети (Android 17)</string>
+    <string name="wizard_perm_lan_title">Домашняя сеть</string>
+    <string name="wizard_perm_lan_subtitle">Без этого телефон не достучится до компьютера</string>
     <string name="channel_host_actions">Действия компьютера</string>
     <string name="launch_request_title">Компьютер просит открыть %1$s</string>
     <string name="launch_request_text">Нажмите, чтобы открыть</string>
@@ -373,11 +350,11 @@
     <string name="confirm_sms_title">Отправить SMS?</string>
     <string name="confirm_sms_body">Кому: %1$s\n%2$s</string>
     <string name="confirm_call_title">Позвонить?</string>
-    <string name="confirm_call_body">Номер: %1$s\nЗапрос от хоста. Без вашего разрешения ничего не произойдёт.</string>
+    <string name="confirm_call_body">Номер: %1$s\nОб этом просит помощник. Без вашего разрешения ничего не произойдёт.</string>
     <string name="perm_sms_send_title">Отправка SMS</string>
-    <string name="perm_sms_send_subtitle">хост отправляет только после вашего подтверждения</string>
+    <string name="perm_sms_send_subtitle">Только после вашего подтверждения каждого сообщения</string>
     <string name="perm_call_title">Звонки</string>
-    <string name="perm_call_subtitle">хост звонит только после вашего подтверждения</string>
+    <string name="perm_call_subtitle">Только после вашего подтверждения каждого звонка</string>
     <string name="home_subtitle">Нажмите на кнопку и говорите</string>
     <string name="home_subtitle_no_host">Подключите компьютер, чтобы начать разговор</string>
     <string name="home_today">Сегодня</string>
@@ -416,7 +393,7 @@
     <string name="cloud_error">Не удалось связаться с Vynkor Cloud.</string>
     <string name="cloud_compare">Сверьте код %1$s с уведомлением на компьютере и подтвердите подключение.</string>
     <string name="cloud_declined">Запрос отклонён или время истекло.</string>
-    <string name="private_relay">Relay · шифрование до компьютера</string>
+    <string name="private_relay">Через интернет, с шифрованием</string>
     <string name="managed_by_host">Обновляется автоматически</string>
 
     <!-- Settings, voice providers, About -->
@@ -646,4 +623,109 @@
         <item quantity="many">Ещё %d уведомлений осталось на компьютере</item>
         <item quantity="other">Ещё %d уведомления осталось на компьютере</item>
     </plurals>
+    <string name="alert_channel">Ответы и вопросы</string>
+    <string name="alert_approval_title">Нужно ваше разрешение</string>
+    <string name="alert_approval_text">Помощник хочет выполнить действие на компьютере. Откройте чат, чтобы посмотреть какое.</string>
+    <string name="alert_hidden">Есть новое в чате</string>
+    <string name="ai_err_quota">Лимит у провайдера ИИ исчерпан. Пополните счёт или выберите другую модель.</string>
+    <string name="ai_err_too_often">Слишком много запросов к ИИ. Подождите минуту и повторите.</string>
+    <string name="ai_err_key">Провайдер ИИ не принял ключ. Проверьте его в Vynkor на компьютере.</string>
+    <string name="ai_err_picture">Эта модель не умеет смотреть картинки. Выберите другую: нажмите на название чата.</string>
+    <string name="ai_err_too_long">Чат слишком длинный для этой модели. Начните новый или сократите сообщение.</string>
+    <string name="ai_err_model">Этой модели на компьютере больше нет. Выберите другую: нажмите на название чата.</string>
+    <string name="ai_err_timed_out">ИИ слишком долго не отвечал. Попробуйте ещё раз.</string>
+    <string name="ai_err_provider">Сервис ИИ сейчас не работает. Попробуйте позже.</string>
+    <string name="error_details">Подробнее</string>
+    <string name="answer_cut">Ответ обрезан: он слишком длинный. Напишите «продолжай», чтобы получить остальное.</string>
+    <string name="message_too_long">Сообщение слишком длинное для агента. Сократите до %1$d символов.</string>
+    <string name="attachment_not_seen">ИИ, которому вы пишете, увидит только имя файла, а не картинку. Фото умеют смотреть модели на компьютере: нажмите на название чата, чтобы выбрать.</string>
+    <string name="drop_later_title">Спросить заново?</string>
+    <string name="drop_later_message">Сообщения ниже этого будут удалены из чата.</string>
+    <string name="message_deleted">Сообщение удалено</string>
+    <string name="undo">Отменить</string>
+    <string name="continue_button">Продолжить</string>
+    <string name="open_app_settings">Открыть настройки</string>
+    <string name="local_network_title">Доступ к домашней сети</string>
+    <string name="local_network_why">Компьютер находится в той же сети Wi-Fi. Android спросит про устройства поблизости: без этого телефон не достучится до компьютера.</string>
+    <string name="service_unreachable_title">Компьютер не отвечает</string>
+    <string name="copy_code">Копировать</string>
+    <string name="agent_confirm_other">Разрешить «%1$s»?</string>
+    <string name="agent_confirm_tool">Инструмент</string>
+    <string name="agent_confirm_no_details">Подробности неизвестны</string>
+    <string name="agent_confirm_no_details_hint">Компьютер не сообщил, что именно будет сделано. Разрешайте, только если просили об этом.</string>
+    <string name="agent_confirm_cut">(ещё символов: %1$d)</string>
+    <string name="tool_email_send">Отправить письмо?</string>
+    <string name="tool_email_move">Переместить письмо?</string>
+    <string name="tool_fs_write">Записать файл?</string>
+    <string name="tool_fs_delete">Удалить файл?</string>
+    <string name="tool_launch_command">Выполнить команду на компьютере?</string>
+    <string name="tool_event_create">Добавить событие?</string>
+    <string name="tool_event_update">Изменить событие?</string>
+    <string name="tool_event_delete">Удалить событие?</string>
+    <string name="tool_clipboard_read">Прочитать буфер обмена компьютера?</string>
+    <string name="tool_clipboard_history">Прочитать историю буфера обмена?</string>
+    <string name="tool_phone_photo">Сделать фото телефоном?</string>
+    <string name="tool_phone_stream">Включить камеру или микрофон телефона?</string>
+    <string name="tool_note_delete">Удалить заметку?</string>
+    <string name="tool_chat_delete">Удалить чат на компьютере?</string>
+    <string name="tool_sys_lock">Заблокировать компьютер?</string>
+    <string name="tool_home_set">Управлять устройством дома?</string>
+    <string name="tool_browser_close_tab">Закрыть вкладку браузера?</string>
+    <string name="arg_to">Кому</string>
+    <string name="arg_cc">Копия</string>
+    <string name="arg_bcc">Скрытая копия</string>
+    <string name="arg_subject">Тема</string>
+    <string name="arg_title">Название</string>
+    <string name="arg_path">Файл</string>
+    <string name="arg_command">Команда</string>
+    <string name="arg_args">Аргументы команды</string>
+    <string name="arg_url">Адрес</string>
+    <string name="arg_start">Начало</string>
+    <string name="arg_end">Конец</string>
+    <string name="arg_location">Место</string>
+    <string name="arg_attachments">Вложения</string>
+    <string name="arg_text">Текст</string>
+    <string name="arg_content">Содержимое</string>
+    <string name="arg_description">Описание</string>
+    <string name="minutes_fmt">%1$d мин</string>
+    <string name="security_confirm">Подтвердите, что это вы</string>
+    <string name="pin_current_hint">Текущий PIN</string>
+    <string name="pin_repeat_hint">Повторите PIN</string>
+    <string name="pin_choose_title">Придумайте PIN</string>
+    <string name="pin_choose_message">Он откроет Vynkor, если отпечаток не сработает. Если забудете PIN, приложение придётся переустановить, а чаты в телефоне пропадут.</string>
+    <string name="pin_mismatch">PIN не совпадают</string>
+    <string name="pin_change">Сменить PIN</string>
+    <string name="pin_set">Задать PIN</string>
+    <string name="lock_enabled">Блокировка включена</string>
+    <string name="pair_link_button">Вставить ссылку</string>
+    <string name="pair_link_title">Ссылка с компьютера</string>
+    <string name="pair_link_message">На компьютере нажмите «Копировать ссылку» рядом с QR-кодом и перешлите её на этот телефон.</string>
+    <string name="pair_link_hint">vynkor://…</string>
+    <string name="pair_link_wrong">Ссылка должна начинаться с vynkor://</string>
+    <string name="for_developers">Для разработчиков</string>
+    <string name="host_delete_title">Удалить «%1$s»?</string>
+    <string name="host_delete_message">Телефон отключится от этого компьютера. Чаты останутся в телефоне и вернутся, когда вы снова его подключите.</string>
+    <string name="setup_connected_to">Подключено к %1$s</string>
+    <string name="permission_blocked">Android больше не спрашивает об этом. Разрешите в настройках приложения.</string>
+    <string name="notif_access_title">Уведомления пока не пересылаются</string>
+    <string name="notif_access_body">Чтобы компьютер мог о них рассказать, ему нужно их получать. Android выдаёт этот доступ на отдельной странице: включите там Vynkor Orb.</string>
+    <string name="notif_access_button">Дать доступ</string>
+    <string name="notif_access_blocked">Переключатель серый? Откройте настройки приложения, нажмите ⋮ и «Разрешить доступ к настройкам», затем вернитесь.</string>
+    <string name="notif_access_off">Не пересылаются: нет доступа</string>
+    <plurals name="data_clear_confirm">
+        <item quantity="one">Удалить %d чат на всех компьютерах? Действие необратимо.</item>
+        <item quantity="few">Удалить %d чата на всех компьютерах? Действие необратимо.</item>
+        <item quantity="many">Удалить %d чатов на всех компьютерах? Действие необратимо.</item>
+        <item quantity="other">Удалить %d чата на всех компьютерах? Действие необратимо.</item>
+    </plurals>
+    <string name="pair_failed_title">Не удалось подключиться</string>
+    <string name="pair_err_old_host">На компьютере старая версия Vynkor. Обновите её и создайте новый код.</string>
+    <string name="pair_err_old_app">Этот код для более новой версии приложения. Обновите Vynkor Orb.</string>
+    <string name="pair_err_used">Код устарел или уже использован. Создайте новый на компьютере.</string>
+    <string name="pair_err_unreachable">Компьютер не отвечает. Проверьте, что он включён, а телефон в той же сети Wi-Fi.</string>
+    <string name="pair_err_certificate">Отвечает не тот компьютер, для которого создан код. Создайте новый код.</string>
+    <string name="pair_err_broken">Ссылка повреждена или скопирована не целиком. Скопируйте её на компьютере ещё раз.</string>
+    <string name="pin_unlock_hint">PIN</string>
+    <string name="pin_unlock_prompt">Введите PIN</string>
+    <string name="finger_prompt">Приложите палец</string>
 </resources>

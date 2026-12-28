@@ -1,7 +1,6 @@
 package dev.vynkor.agent.caps
 
 import android.content.Context
-import androidx.core.content.ContextCompat
 import android.content.IntentFilter
 import android.content.Intent
 import android.os.BatteryManager
@@ -32,11 +31,7 @@ class BatteryProviderImpl(context: Context) : BatteryProvider {
     }
 
     private fun stickyBattery(): Intent? = runCatching {
-        appContext.registerReceiver(
-            null,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }.getOrNull()
 
     /**

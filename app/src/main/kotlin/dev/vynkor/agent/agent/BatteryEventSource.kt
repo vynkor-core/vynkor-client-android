@@ -57,7 +57,8 @@ class BatteryEventSource(
     fun start() {
         // Protected system broadcast: NOT_EXPORTED still receives it, while
         // blocking any app-originated spoofing of the action.
-        appContext.registerReceiver(
+        ContextCompat.registerReceiver(
+            appContext,
             receiver,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -68,11 +69,7 @@ class BatteryEventSource(
     fun resend() {
         lastCharging = null
         val sticky = runCatching {
-            appContext.registerReceiver(
-                null,
-                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
+            appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         }.getOrNull() ?: return
         receiver.onReceive(appContext, sticky)
     }

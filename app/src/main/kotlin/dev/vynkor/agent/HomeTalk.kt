@@ -4,9 +4,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.vynkor.agent.agent.AgentHolder
+import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.AiModel
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.agent.Chat
+import dev.vynkor.agent.agent.ChatAlerts
 import dev.vynkor.agent.agent.ChatMessage
 import dev.vynkor.agent.agent.ChatRequests
 import dev.vynkor.agent.agent.ChatRequests.Reply
@@ -152,12 +154,15 @@ internal class HomeTalk(
             show(reason.orEmpty(), error = true)
             return
         }
-        if (profile.id != profileId) chat = Chat()
+        // the same chat may have grown, or been deleted, on the Chats screen
+        chat = if (profile.id != profileId || chat.messages.isEmpty()) Chat()
+        else ChatStore.load(activity, profile.id, chat.id) ?: Chat()
         profileId = profile.id
         chat = ChatStore.autoTitle(chat.with(ChatMessage("user", question)))
         ChatStore.save(activity, profile.id, chat)
         val target = chat
         request(profile.id, target.id) { completion.ask(agent, profile, target) }
+        AgentPermissions.askNotifications(activity)
     }
 
     private fun request(profile: String, chatId: String, call: () -> Reply) {
@@ -177,10 +182,11 @@ internal class HomeTalk(
                 if (spoken && resumed() && speaker.speak(reply.content)) change(Stage.SPEAKING)
             }
             is Reply.Error -> {
-                keep(ChatMessage("error", reply.message))
+                keep(ChatMessage("error", reply.message, details = reply.details))
                 show(reply.message, error = true)
             }
-            is Reply.Confirm -> if (resumed()) approvals.showPending()
+            is Reply.Confirm ->
+                if (resumed()) approvals.showPending() else ChatAlerts.approvalNeeded(activity, chat.id)
         }
     }
 
@@ -198,8 +204,7 @@ internal class HomeTalk(
 
     private fun keep(message: ChatMessage) {
         val profile = profileId ?: return
-        chat = chat.with(message)
-        ChatStore.save(activity, profile, chat)
+        ChatStore.append(activity, profile, chat.id, message)?.let { chat = it }
     }
 
     private fun Chat.with(message: ChatMessage) =
@@ -279,7 +284,13 @@ internal class HomeTalk(
     }
 
     fun onResume() {
+        ChatAlerts.seen(activity, chat.id)
         if (approvalWaiting()) approvals.showPending()
+        // the answer came while the Chats screen was showing this chat
+        if (stage == Stage.THINKING && ChatRequests.inFlight.value?.chatId != chat.id && !approvalWaiting()) {
+            answer = ""
+            restore(chat.id)
+        }
     }
 
     /** Nobody is listened to, or read to, behind another screen. */
@@ -294,7 +305,7 @@ internal class HomeTalk(
     /** The screen was rebuilt (rotation, theme) in the middle of a conversation. */
     fun restore(chatId: String) {
         val profile = ProfileStore.active(activity) ?: return
-        chat = ChatStore.load(activity, profile.id, chatId) ?: return
+        chat = ChatStore.load(activity, profile.id, chatId) ?: return close()
         profileId = profile.id
         restoreTexts()
         val waiting = ChatRequests.inFlight.value?.chatId == chatId || approvalWaiting()

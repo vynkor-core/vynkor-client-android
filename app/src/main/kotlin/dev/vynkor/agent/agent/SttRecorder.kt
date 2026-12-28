@@ -1,5 +1,6 @@
 package dev.vynkor.agent.agent
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -14,6 +15,7 @@ internal class SttRecorder {
     private var device: AudioRecord? = null
     private var reader: Thread? = null
 
+    @SuppressLint("MissingPermission") // the screens ask first; a refusal is caught here
     fun start(onChunk: (FloatArray) -> Unit, onFailure: () -> Unit): Boolean {
         val record = try {
             AudioRecord.Builder()

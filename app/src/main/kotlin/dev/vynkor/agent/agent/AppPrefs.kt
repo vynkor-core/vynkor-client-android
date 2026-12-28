@@ -17,6 +17,7 @@ object AppPrefs {
     private const val KEY_TYPEWRITER = "typewriter_enabled"
     private const val KEY_HAPTICS = "haptics_enabled"
     private const val KEY_MUTED_PACKAGES = "muted_notification_packages"
+    private const val KEY_STAY_DISCONNECTED = "stay_disconnected"
     private const val KEY_NOTIF_MODE = "service_notification_mode"
 
     const val THEME_SYSTEM = "system"
@@ -47,6 +48,14 @@ object AppPrefs {
 
     fun setAccent(context: Context, value: String) {
         prefs(context).edit().putString(KEY_ACCENT, value).apply()
+    }
+
+    /** The user pressed Disconnect: nothing reconnects until they ask for it. */
+    fun stayDisconnected(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_STAY_DISCONNECTED, false)
+
+    fun setStayDisconnected(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_STAY_DISCONNECTED, value).apply()
     }
 
     /** Service-notification detail level: see [MODE_*] constants. */

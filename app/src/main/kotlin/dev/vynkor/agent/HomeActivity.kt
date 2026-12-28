@@ -156,7 +156,7 @@ class HomeActivity : AppCompatActivity() {
         talk.onResume()
         if (profile != null && !profile.cloud && profile.id != autoConnectedProfile && AgentHolder.agent == null) {
             autoConnectedProfile = profile.id
-            connection.start()
+            connection.start(explicit = false)
         }
         if (profile == null) autoConnectedProfile = null
     }
@@ -303,10 +303,10 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun openTalkInChats() {
-        val intent = Intent(this, ChatActivity::class.java)
+        val intent = ChatActivity.open(this)
         val saved = talk.savedChatId
         if (saved != null) {
-            intent.putExtra(ChatActivity.EXTRA_CHAT_ID, saved).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            intent.putExtra(ChatActivity.EXTRA_CHAT_ID, saved)
         } else {
             intent.putExtra(ChatActivity.EXTRA_NEW_CHAT, true).putExtra(ChatActivity.EXTRA_PROMPT, talk.question)
         }
@@ -437,9 +437,7 @@ class HomeActivity : AppCompatActivity() {
                 chat.title.ifBlank { getString(R.string.new_chat) },
                 listOf(ago, last).filter { it.isNotBlank() }.joinToString(" · "),
             ) {
-                startActivity(Intent(this, ChatActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    .putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id))
+                startActivity(ChatActivity.open(this).putExtra(ChatActivity.EXTRA_CHAT_ID, chat.id))
             }
         }
     }
