@@ -123,12 +123,19 @@ jobs:
             sleep "$delay"
           done
 
+      # catches calls that crash on older Android, among others
+      - name: Lint
+        working-directory: vynkor-client-android
+        run: ./gradlew --no-daemon :app:lintDebug
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-reports
-          path: vynkor-client-android/app/build/reports/tests/
+          name: reports
+          path: |
+            vynkor-client-android/app/build/reports/tests/
+            vynkor-client-android/app/build/reports/lint-results-debug.html
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
