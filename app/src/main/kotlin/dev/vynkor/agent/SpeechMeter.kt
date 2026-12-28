@@ -50,7 +50,7 @@ internal class SpeechMeter(private val sampleRate: Int = 16_000) {
         const val SPEECH_ABOVE = 10f
         const val SPEECH_MIN = -48f
         const val MIN_SPEECH_MS = 240f
-        const val END_QUIET_MS = 1_700f
+        const val END_QUIET_MS = 1_100f
         const val NOTHING_MS = 8_000f
     }
 }

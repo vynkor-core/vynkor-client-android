@@ -1,5 +1,7 @@
 package dev.vynkor.agent
 
+import android.os.SystemClock
+import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -44,6 +46,7 @@ internal class HomeTalk(
 
     /** The last question was spoken, so the answer is read aloud. */
     private var spoken = false
+    private var marked = 0L
 
     private var meter = SpeechMeter()
     val loudness: Float get() = meter.level
@@ -87,6 +90,7 @@ internal class HomeTalk(
         activity.lifecycleScope.launch {
             ChatRequests.partial.collect { partial ->
                 if (partial == null || partial.chatId != chat.id || stage != Stage.THINKING) return@collect
+                if (answer.isEmpty()) mark("first words of the answer")
                 answer = partial.text
                 if (spoken && resumed()) speaker.follow(partial.text)
                 onChange()
@@ -179,6 +183,7 @@ internal class HomeTalk(
     private fun onReply(reply: Reply) {
         when (reply) {
             is Reply.Text -> {
+                mark("whole answer")
                 keep(ChatMessage("assistant", reply.content))
                 show(reply.content, error = false)
                 if (!spoken || !resumed()) speaker.stop()
@@ -226,6 +231,13 @@ internal class HomeTalk(
         }
     }
 
+    /** Where the time goes between the last word of a question and the first of its answer. */
+    private fun mark(what: String) {
+        val now = SystemClock.elapsedRealtime()
+        Log.i("HomeTalk", "$what after ${now - marked} ms")
+        marked = now
+    }
+
     private fun onPhase(phase: DictationController.Phase) {
         when (phase) {
             DictationController.Phase.PREPARING -> change(Stage.PREPARING)
@@ -233,8 +245,12 @@ internal class HomeTalk(
                 change(Stage.LISTENING)
                 speaker.warm()
             }
-            DictationController.Phase.RECOGNIZING -> change(Stage.RECOGNIZING)
+            DictationController.Phase.RECOGNIZING -> {
+                mark("end of speech")
+                change(Stage.RECOGNIZING)
+            }
             DictationController.Phase.READY -> {
+                mark("recognized")
                 spoken = true
                 send()
             }

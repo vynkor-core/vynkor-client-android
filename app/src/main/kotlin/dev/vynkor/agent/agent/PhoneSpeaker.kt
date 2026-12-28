@@ -40,7 +40,10 @@ internal object PhoneVoiceEngine {
     private const val WARM_MS = 180_000L
 
     /** As good as more steps to the ear, and still several times faster than speech. */
-    private const val STEPS = 8
+    const val STEPS = 8
+
+    /** For the first words: a third faster, and in a short phrase hard to tell from [STEPS]. */
+    const val FAST_STEPS = 5
 
     // the model is used from this thread only
     private val lane = Executors.newSingleThreadExecutor { Thread(it, "voice") }.asCoroutineDispatcher()
@@ -49,10 +52,10 @@ internal object PhoneVoiceEngine {
     private var loaded: String? = null
     private var leaving: Job? = null
 
-    suspend fun say(context: Context, voice: PhoneVoice, text: String, lang: String): GeneratedAudio = withContext(lane) {
+    suspend fun say(context: Context, voice: PhoneVoice, text: String, lang: String, steps: Int): GeneratedAudio = withContext(lane) {
         leaving?.cancel()
         try {
-            generate(engine(context, voice), voice, text, lang)
+            generate(engine(context, voice), voice, text, lang, steps)
         } finally {
             leaveIn(IDLE_MS)
         }
@@ -69,7 +72,7 @@ internal object PhoneVoiceEngine {
                 val cold = loaded != PhoneVoices.dir(app, voice).path
                 val engine = engine(app, voice)
                 // the first words take longer than any later ones, so let them be these
-                if (cold) generate(engine, voice, "Да.", "ru")
+                if (cold) generate(engine, voice, "Да.", "ru", FAST_STEPS)
             } catch (e: Exception) {
                 // say() will meet the same and report it
                 Log.w(TAG, "cannot load the voice", e)
@@ -93,9 +96,9 @@ internal object PhoneVoiceEngine {
         }
     }
 
-    private fun generate(engine: OfflineTts, voice: PhoneVoice, text: String, lang: String): GeneratedAudio {
+    private fun generate(engine: OfflineTts, voice: PhoneVoice, text: String, lang: String, steps: Int): GeneratedAudio {
         val start = SystemClock.elapsedRealtime()
-        val config = GenerationConfig(sid = voice.speaker, numSteps = STEPS, extra = mapOf("lang" to lang))
+        val config = GenerationConfig(sid = voice.speaker, numSteps = steps, extra = mapOf("lang" to lang))
         return engine.generateWithConfig(text, config).also {
             val sound = it.samples.size * 1000L / it.sampleRate
             Log.i(TAG, "${text.length} letters, $sound ms of sound made in ${SystemClock.elapsedRealtime() - start} ms")
@@ -226,10 +229,12 @@ internal class PhoneSpeaker(
     private suspend fun readAll(texts: Channel<String>, lang: String) = coroutineScope {
         val ready = Channel<GeneratedAudio>(1)
         launch {
-            var first = true
+            var made = 0
             for (text in texts) {
-                for (piece in pieces(text, first)) ready.send(PhoneVoiceEngine.say(app, voice, piece, lang))
-                first = false
+                for (piece in pieces(text, made)) {
+                    val steps = if (made++ < 2) PhoneVoiceEngine.FAST_STEPS else PhoneVoiceEngine.STEPS
+                    ready.send(PhoneVoiceEngine.say(app, voice, piece, lang, steps))
+                }
             }
             ready.close()
         }
@@ -271,7 +276,10 @@ internal class PhoneSpeaker(
             // a quarter of a second, in whole frames of four bytes
             .setBufferSizeInBytes(maxOf(least, rate / 4 * 4))
             .build()
-            .also { it.play() }
+            .also {
+                it.play()
+                Log.i(TAG, "sound")
+            }
     }
 
     private suspend fun write(track: AudioTrack, samples: FloatArray): Int {
@@ -300,15 +308,19 @@ internal class PhoneSpeaker(
     companion object {
         /**
          * The first piece is short, so the voice starts soon. Each next one may be longer, as it is made
-         * while the one before sounds; long pieces sound smoother.
+         * while the one before sounds; long pieces sound smoother. [made] pieces have gone before.
          */
-        fun pieces(text: String, first: Boolean = true): List<String> {
+        fun pieces(text: String, made: Int = 0): List<String> {
             val lines = text.lines().map { it.trim() }.filter { line -> line.any { it.isLetterOrDigit() } }
                 // a line of a list has no full stop, and without one the voice runs on into the next
                 .joinToString(" ") { if (it.last().isLetterOrDigit() || it.last() == ')') "$it." else it }
             val pieces = ArrayList<String>()
             var rest = lines
-            for (size in if (first) FIRST else emptyList()) {
+            if (made == 0) opening(rest)?.let {
+                pieces += it
+                rest = rest.substring(it.length).trim()
+            }
+            for (size in FIRST.drop(maxOf(made - 1, 0))) {
                 val piece = VoiceSplit.text(rest, size).firstOrNull() ?: return pieces
                 pieces += piece
                 rest = rest.substring(rest.indexOf(piece) + piece.length).trim()
@@ -316,7 +328,15 @@ internal class PhoneSpeaker(
             return pieces + VoiceSplit.text(rest, NEXT)
         }
 
-        private val FIRST = listOf(70, 120)
+        /** The words up to the first pause, if there is one soon. */
+        private fun opening(text: String): String? {
+            if (text.length <= OPENING.last) return null
+            val end = OPENING.firstOrNull { text[it - 1] in ",;:.!?…" && text[it].isWhitespace() } ?: return null
+            return text.substring(0, end)
+        }
+
+        private val OPENING = 14..45
+        private val FIRST = listOf(60, 100)
         private const val NEXT = 200
     }
 }
