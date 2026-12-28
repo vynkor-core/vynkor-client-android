@@ -91,6 +91,7 @@ class HomeActivity : AppCompatActivity() {
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
         dev.vynkor.agent.agent.SpeechModel.dropOld(this)
+        dev.vynkor.agent.agent.PhoneVoices.warm(this)
         // a selectable text scrolls inside itself as it grows, cutting off its first line
         binding.talkAnswer.setOnScrollChangeListener { v, _, y, _, _ -> if (y != 0) v.scrollTo(0, 0) }
         applyHomeLayout()

@@ -54,9 +54,6 @@ Prereqs: Rust + Android targets, NDK, cargo-ndk, Android SDK (see
 # Rust core: host-side unit tests
 cd rust && cargo test && cargo clippy --all-targets -- -D warnings
 
-# once: the library that runs the voices, too big for git
-scripts/fetch-voice-engine.sh
-
 # Android APK (builds the .so via cargo-ndk + generates UniFFI bindings)
 export ANDROID_HOME=$HOME/Android/Sdk   # unset ANDROID_SDK_ROOT if it differs
 ./gradlew :app:assembleDebug
@@ -318,7 +315,8 @@ Our code is licensed under either of [Apache-2.0](LICENSE-APACHE) or
 recognition library, [GPL-3.0-or-later](speech/LICENSE), and it is part of every
 APK: **a built app is distributed under GPL-3.0**, and its sources are this
 repository at the release's tag. The downloaded speech models are GPL-3.0 as
-well. The voices run on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+well. The voices run on a library downloaded with
+the first of them, [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
 (Apache-2.0, with eSpeak NG, GPL-3.0, inside); their own terms are in
 [voice_licenses.txt](scripts/voice_licenses.txt), and Supertonic's restrict some uses. The bundled fonts, Onest and Unbounded, are under the
 [SIL Open Font License](licenses).

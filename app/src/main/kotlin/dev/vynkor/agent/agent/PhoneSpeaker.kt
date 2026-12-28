@@ -12,6 +12,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +48,7 @@ internal object PhoneVoiceEngine {
             val dir = PhoneVoices.dir(context, voice).path
             val engine = tts?.takeIf { loaded == dir } ?: run {
                 release()
+                loadLibrary(context)
                 OfflineTts(null, config(voice, dir)).also {
                     tts = it
                     loaded = dir
@@ -59,6 +62,31 @@ internal object PhoneVoiceEngine {
             }
         }
     }
+
+    private var ready = false
+
+    /** Loads the downloaded library, in the order its parts need each other, if it is exactly ours. */
+    private fun loadLibrary(context: Context) {
+        if (ready) return
+        val dir = PhoneVoices.engineDir(context)
+        val libs = PhoneVoices.engine(context).libs
+        val files = LIBS.map { File(dir, it) }
+        for (file in files) {
+            if (Downloader.sha256(file) != libs[file.name]) {
+                dir.deleteRecursively()
+                throw IOException("the voice engine is damaged")
+            }
+        }
+        try {
+            @Suppress("UnsafeDynamicallyLoadedCode")
+            for (file in files) System.load(file.path)
+        } catch (e: UnsatisfiedLinkError) {
+            throw IOException("the voice engine does not start", e)
+        }
+        ready = true
+    }
+
+    private val LIBS = listOf("libonnxruntime.so", "libsherpa-onnx-jni.so")
 
     fun unload(then: () -> Unit = {}) {
         scope.launch {

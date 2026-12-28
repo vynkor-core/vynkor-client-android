@@ -12,12 +12,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Voices that run on the phone. Several share one download ([pack]) and differ by [speaker]. */
@@ -78,8 +82,14 @@ internal object SpokenLang {
     }
 }
 
-/** One archive with everything a voice needs. */
-internal data class VoicePack(val id: String, val name: String, val file: RemoteFile, val unpacked: Long)
+/** One archive: the files of a voice, or the engine that runs them, whose [libs] are code with their SHA-256. */
+internal data class VoicePack(
+    val id: String,
+    val name: String,
+    val file: RemoteFile,
+    val unpacked: Long,
+    val libs: Map<String, String>,
+)
 
 /** `assets/voices.json`, made by scripts/publish-tts-voices.sh: the packs, and short recordings to choose by. */
 internal class VoiceCatalog(val packs: List<VoicePack>, val samples: Map<String, RemoteFile>) {
@@ -89,7 +99,13 @@ internal class VoiceCatalog(val packs: List<VoicePack>, val samples: Map<String,
             fun file(o: JSONObject) = RemoteFile(o.getString("url"), o.getLong("size"), o.getString("sha256"))
             val root = JSONObject(json)
             return VoiceCatalog(
-                list(root, "packs").map { VoicePack(it.getString("id"), it.getString("name"), file(it), it.getLong("unpacked")) },
+                list(root, "packs").map { o ->
+                    val libs = o.optJSONObject("libs")
+                    VoicePack(
+                        o.getString("id"), o.getString("name"), file(o), o.getLong("unpacked"),
+                        libs?.keys()?.asSequence()?.associateWith(libs::getString).orEmpty(),
+                    )
+                },
                 list(root, "samples").associate { it.getString("name") to file(it) },
             )
         }
@@ -108,11 +124,12 @@ internal object PhoneVoices {
     val state: StateFlow<SpeechModel.State> = _state.asStateFlow()
     private var job: Job? = null
     private var loading: String? = null
+    private var loadingSize = 0L
 
     @Volatile
     private var known: VoiceCatalog? = null
 
-    /** Too slow on 32-bit phones; their APK comes without the library. */
+    /** Too slow on 32-bit phones. */
     val supported: Boolean get() = Process.is64Bit()
 
     private fun catalog(context: Context): VoiceCatalog = known ?: VoiceCatalog.parse(
@@ -121,26 +138,67 @@ internal object PhoneVoices {
 
     fun pack(context: Context, voice: PhoneVoice): VoicePack = catalog(context).packs.first { it.name == voice.pack }
 
+    /** The library that runs the voices. It is not in the APK: 10 MB nobody needs who listens to Android. */
+    fun engine(context: Context): VoicePack {
+        // the ABI this process runs as, which is not always the phone's first
+        val abi = if (context.applicationInfo.nativeLibraryDir.orEmpty().endsWith("x86_64")) "x86_64" else "arm64-v8a"
+        return catalog(context).packs.first { it.name == "engine-$abi" }
+    }
+
+    fun engineDir(context: Context) = File(root(context), engine(context).id)
+
+    private fun missing(context: Context, voice: PhoneVoice) =
+        listOf(engine(context), pack(context, voice)).filterNot { File(root(context), it.id).isDirectory }
+
+    /** What is left to download for [voice], or the whole of the download that is running. */
+    fun downloadSize(context: Context, voice: PhoneVoice): Long =
+        if (downloading(voice)) loadingSize else missing(context, voice).sumOf { it.file.size }
+
     /** How [voice] sounds: in Russian for [lang] "ru", else in English where it can. */
     fun sample(context: Context, voice: PhoneVoice, lang: String): RemoteFile {
         val samples = catalog(context).samples
         return samples["${voice.id}-$lang"] ?: samples["${voice.id}-en"] ?: samples.getValue("${voice.id}-ru")
     }
 
+    /** The same recording is not fetched twice at once: [warm] may be at it already. */
+    private val sampleLock = Mutex()
+
     /** Downloads the recording once; it stays in the cache. */
     suspend fun sampleFile(context: Context, voice: PhoneVoice, lang: String): File {
         val remote = sample(context, voice, lang)
         val file = File(File(context.cacheDir, "voice-samples"), remote.url.substringAfterLast('/'))
-        if (file.length() != remote.size) Downloader.fetch(remote, file)
+        sampleLock.withLock { if (file.length() != remote.size) Downloader.fetch(remote, file) }
         return file
     }
+
+    /**
+     * What the app fetches by itself when it opens: the recordings, about 130 KB, so the choice of a
+     * voice plays them at once, and the engine when an update of the app needs another one.
+     */
+    fun warm(context: Context) {
+        if (!supported || warming?.isActive == true) return
+        val app = context.applicationContext
+        val lang = context.resources.configuration.locales[0].language
+        warming = scope.launch {
+            // the first screen and the connection go first
+            delay(WARM_DELAY_MS)
+            VoiceStore.phoneVoice(app)?.let { if (dir(app, it).isDirectory && !installed(app, it)) download(app, it) }
+            try {
+                for (voice in PhoneVoice.entries) sampleFile(app, voice, lang)
+            } catch (e: IOException) {
+                Log.w(TAG, "recordings not fetched ahead", e)
+            }
+        }
+    }
+
+    private var warming: Job? = null
 
     private fun root(context: Context) = File(context.filesDir, DIR)
 
     fun dir(context: Context, voice: PhoneVoice) = File(root(context), pack(context, voice).id)
 
-    // the folder gets its name only when everything is in it
-    fun installed(context: Context, voice: PhoneVoice): Boolean = dir(context, voice).isDirectory
+    // a folder gets its name only when everything is in it
+    fun installed(context: Context, voice: PhoneVoice): Boolean = missing(context, voice).isEmpty()
 
     fun downloading(voice: PhoneVoice): Boolean = loading == voice.pack && _state.value is SpeechModel.State.Downloading
 
@@ -149,23 +207,17 @@ internal object PhoneVoices {
         if (downloading(voice)) return
         job?.cancel()
         val app = context.applicationContext
-        val pack = pack(app, voice)
-        val target = dir(app, voice)
+        val packs = missing(app, voice)
         loading = voice.pack
+        loadingSize = packs.sumOf { it.file.size }
         _state.value = SpeechModel.State.Downloading(0)
         job = scope.launch {
-            val archive = File(root(app), "${pack.id}.zip")
             try {
-                Downloader.fetch(pack.file, archive) { if (isActive) _state.value = SpeechModel.State.Downloading(it) }
-                if (root(app).usableSpace < pack.unpacked + SPARE) throw NoSpaceException(pack.unpacked + SPARE)
-                val fresh = File(root(app), "${pack.id}.new")
-                fresh.deleteRecursively()
-                unpack(archive, fresh) { ensureActive() }
-                archive.delete()
-                target.deleteRecursively()
-                if (!fresh.renameTo(target)) throw IOException("cannot move the voice")
-                // an older edition of the same voice
-                root(app).listFiles()?.filter { it.name.startsWith("${pack.name}-") && it != target }?.forEach { it.deleteRecursively() }
+                var before = 0L
+                for (pack in packs) {
+                    install(app, pack, before)
+                    before += pack.file.size
+                }
                 if (isActive) _state.value = SpeechModel.State.Ready
             } catch (e: IOException) {
                 Log.w(TAG, "voice download failed", e)
@@ -183,13 +235,36 @@ internal object PhoneVoices {
         _state.value = SpeechModel.State.Missing
     }
 
+    /** Installs [pack]; [before] bytes of the same download came earlier. */
+    private suspend fun install(app: Context, pack: VoicePack, before: Long) = coroutineScope {
+        val archive = File(root(app), "${pack.id}.zip")
+        Downloader.fetch(pack.file, archive) { if (isActive) _state.value = SpeechModel.State.Downloading(before + it) }
+        if (root(app).usableSpace < pack.unpacked + SPARE) throw NoSpaceException(pack.unpacked + SPARE)
+        val fresh = File(root(app), "${pack.id}.new")
+        fresh.deleteRecursively()
+        unpack(archive, fresh) { ensureActive() }
+        // Android runs downloaded code only from files nobody can write to
+        pack.libs.keys.forEach { File(fresh, it).setReadOnly() }
+        archive.delete()
+        val target = File(root(app), pack.id)
+        target.deleteRecursively()
+        if (!fresh.renameTo(target)) throw IOException("cannot move ${pack.id}")
+        // an older edition of the same
+        root(app).listFiles()?.filter { it.name.startsWith("${pack.name}-") && it != target }?.forEach { it.deleteRecursively() }
+    }
+
     fun delete(context: Context, voice: PhoneVoice) {
         if (loading == voice.pack) cancel()
         val dir = dir(context, voice)
         val old = File("${dir.path}.old")
         // gone for [installed] at once; the engine may still be reading the files
         dir.renameTo(old)
-        PhoneVoiceEngine.unload { old.deleteRecursively() }
+        val engine = engineDir(context).takeIf { PhoneVoice.entries.none { dir(context, it).isDirectory } }
+        PhoneVoiceEngine.unload {
+            old.deleteRecursively()
+            // code already in memory runs on without its file
+            engine?.deleteRecursively()
+        }
         _state.value = SpeechModel.State.Missing
     }
 
@@ -215,5 +290,6 @@ internal object PhoneVoices {
         }
     }
 
+    private const val WARM_DELAY_MS = 3_000L
     private const val SPARE = 32L * 1024 * 1024
 }

@@ -26,11 +26,13 @@ class PhoneVoicesTest {
     @Test
     fun `every voice has a pack on our server`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals(setOf("libonnxruntime.so", "libsherpa-onnx-jni.so"), PhoneVoices.engine(context).libs.keys)
         for (voice in PhoneVoice.entries) {
             val pack = PhoneVoices.pack(context, voice)
             assertTrue(pack.file.url, pack.file.url == "https://dl.vynkor.win/android/tts/${pack.id}/voice.zip")
             assertTrue(pack.file.sha256.startsWith(pack.id.substringAfterLast('-')))
             assertFalse(PhoneVoices.installed(context, voice))
+            assertEquals(pack.file.size + PhoneVoices.engine(context).file.size, PhoneVoices.downloadSize(context, voice))
             for (lang in listOf("ru", "en", "de")) {
                 val sample = PhoneVoices.sample(context, voice, lang)
                 val spoken = if (lang == "ru" || voice == PhoneVoice.DMITRI) "ru" else "en"

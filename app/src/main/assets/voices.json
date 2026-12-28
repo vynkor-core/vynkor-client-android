@@ -1,6 +1,30 @@
 {
   "packs": [
     {
+      "id": "engine-arm64-v8a-aefce8bb",
+      "name": "engine-arm64-v8a",
+      "url": "https://dl.vynkor.win/android/tts/engine-arm64-v8a-aefce8bb/voice.zip",
+      "size": 9656859,
+      "sha256": "aefce8bbdb98ee0b3895d73cd288032ad95ff12ad5d2b5ae65adc9817ad6f494",
+      "unpacked": 26490330,
+      "libs": {
+        "libonnxruntime.so": "dc5e4c172b1be9e530c6a62ad8f1be3e0a911cabdee6195abf28dab72477e194",
+        "libsherpa-onnx-jni.so": "a1e2989ffcd7cfa4a6b041698a43d33f154f90a72ba29b294bd2ed418e88ab22"
+      }
+    },
+    {
+      "id": "engine-x86_64-4095d4eb",
+      "name": "engine-x86_64",
+      "url": "https://dl.vynkor.win/android/tts/engine-x86_64-4095d4eb/voice.zip",
+      "size": 10872632,
+      "sha256": "4095d4eb086ce1e68f9e6b764cac94340f3a28d9b06a32037a2dee6df7cb9db7",
+      "unpacked": 30228610,
+      "libs": {
+        "libonnxruntime.so": "b2e0b6b0ffde094837df455d6e67b865dc4f7bf246b976ad4687a5220211f751",
+        "libsherpa-onnx-jni.so": "e7c3e628bed67710a947f8f57809d707aadd22fff628a7db894c85cf85a53495"
+      }
+    },
+    {
       "id": "supertonic-3-475c3869",
       "name": "supertonic-3",
       "url": "https://dl.vynkor.win/android/tts/supertonic-3-475c3869/voice.zip",

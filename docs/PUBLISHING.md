@@ -62,7 +62,8 @@ A new engine that needs other files: raise `ENGINE` in `SpeechCatalog.kt` and in
 
 ```
 android/tts/
-  <pack>-<hash>/voice.zip      supertonic-3: four voices, piper-dmitri: one
+  <pack>-<hash>/voice.zip      supertonic-3: four voices, piper-dmitri: one,
+                               engine-<abi>: the library that runs them
   samples/<voice>-<lang>-<hash>.ogg   played in the choice of a voice, not in the APK
   LICENSES.txt                 the app links to it as "Terms of use"
 ```

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish the voices the app offers for reading aloud:
-#   android/tts/<pack>-<hash>/voice.zip     never changed once published
+#   android/tts/<pack>-<hash>/voice.zip     never changed once published; also the engine, one per ABI
 #   android/tts/samples/<voice>-<lang>-<hash>.ogg   what a voice sounds like, the same
 #   android/tts/LICENSES.txt
 #
@@ -18,6 +18,9 @@ samples=models/tts/samples
 asset=app/src/main/assets/voices.json
 supertonic=https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/main
 supertonic_license=https://huggingface.co/Supertone/supertonic-3/resolve/main/LICENSE
+engine_version=1.13.5
+engine_sha256=6419cd8bc983e0c4fab06067f0fe0313fdc0f7103818ac1e7a08d50787b7a82b
+engine=https://github.com/k2-fsa/sherpa-onnx/releases/download/v$engine_version/sherpa-onnx-$engine_version.aar
 piper=https://huggingface.co/csukuangfj/vits-piper-ru_RU-dmitri-medium/resolve/main
 
 get() { # url, target
@@ -27,7 +30,17 @@ get() { # url, target
 }
 
 fetch() {
-    local f
+    local f abi aar=models/tts/sherpa-onnx-$engine_version.aar
+    get "$engine" "$aar"
+    echo "$engine_sha256  $aar" | sha256sum -c --quiet
+    get "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v$engine_version/LICENSE" models/tts/LICENSE-sherpa-onnx
+    get https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE models/tts/LICENSE-onnxruntime
+    get https://raw.githubusercontent.com/espeak-ng/espeak-ng/master/COPYING models/tts/LICENSE-espeak-ng
+    for abi in arm64-v8a x86_64; do
+        mkdir -p "$files/engine-$abi"
+        unzip -qjo "$aar" "jni/$abi/libonnxruntime.so" "jni/$abi/libsherpa-onnx-jni.so" -d "$files/engine-$abi"
+        cp -f models/tts/LICENSE-* "$files/engine-$abi/"
+    done
     for f in duration_predictor.int8.onnx text_encoder.int8.onnx vector_estimator.int8.onnx vocoder.int8.onnx \
         tts.json unicode_indexer.bin voice.bin; do
         get "$supertonic/$f" "$files/supertonic-3/$f"

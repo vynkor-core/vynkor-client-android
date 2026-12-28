@@ -96,13 +96,16 @@ class VoiceSettingsActivity : AppCompatActivity() {
         }
         if (voice == null) return
         binding.rowVoice.subtitle(voiceLabel(voice))
-        val total = Formatter.formatShortFileSize(this, PhoneVoices.pack(this, voice).file.size)
+        val ready = PhoneVoices.installed(this, voice)
+        val total = Formatter.formatShortFileSize(
+            this, if (ready) PhoneVoices.pack(this, voice).file.size else PhoneVoices.downloadSize(this, voice),
+        )
         val state = PhoneVoices.state.value
         binding.rowVoiceModel.subtitle(
             when {
                 PhoneVoices.downloading(voice) && state is SpeechModel.State.Downloading ->
                     getString(R.string.download_progress_fmt, Formatter.formatShortFileSize(this, state.done), total)
-                PhoneVoices.installed(this, voice) -> getString(R.string.speech_model_ready_fmt, total)
+                ready -> getString(R.string.speech_model_ready_fmt, total)
                 else -> getString(R.string.voice_model_missing_fmt, total)
             },
         )
