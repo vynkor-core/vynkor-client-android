@@ -1,0 +1,21 @@
+[package]
+name = "vynkor-speech"
+version = "0.1.0"
+edition = "2024"
+description = "On-device speech recognition for Vynkor Orb: tinyasr as a shared library"
+# tinyasr is GPL, so is everything linked with it; the rest of this repository stays MIT OR Apache-2.0
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# a copy, see README.md; its version decides which model files can be read (SpeechCatalog.ENGINE)
+tinyasr = { path = "tinyasr", features = ["c-api"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

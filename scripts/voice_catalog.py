@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Packs the voices the app reads aloud with (PhoneVoices.kt).
+
+voice_catalog.py build FROM TO    FROM/<pack>/ -> TO/<pack>.zip, and the list as JSON
+voice_catalog.py uploads TO       "local file<TAB>path under android/tts/" for each zip in TO
+"""
+import hashlib
+import json
+import pathlib
+import sys
+import zipfile
+
+BASE = "https://dl.vynkor.win/android/tts/"
+PACKS = ("supertonic-3", "piper-dmitri")
+
+
+def folder(path):
+    return f"{path.stem}-{hashlib.sha256(path.read_bytes()).hexdigest()[:8]}"
+
+
+def pack(source, target):
+    files = sorted(p for p in source.rglob("*") if p.is_file())
+    if not files:
+        sys.exit(f"no files in {source}")
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+        for path in files:
+            # a fixed date: the same files always make the same archive
+            info = zipfile.ZipInfo(path.relative_to(source).as_posix(), (2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            out.writestr(info, path.read_bytes())
+    data = target.read_bytes()
+    name = folder(target)
+    return {"id": name, "name": target.stem, "url": f"{BASE}{name}/voice.zip", "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(), "unpacked": sum(p.stat().st_size for p in files)}
+
+
+def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "build":
+        source, target = map(pathlib.Path, sys.argv[2:])
+        target.mkdir(parents=True, exist_ok=True)
+        print(json.dumps({"packs": [pack(source / n, target / f"{n}.zip") for n in PACKS]}, indent=2))
+    elif len(sys.argv) == 3 and sys.argv[1] == "uploads":
+        for name in PACKS:
+            path = pathlib.Path(sys.argv[2]) / f"{name}.zip"
+            print(f"{path}\t{folder(path)}/voice.zip")
+    else:
+        sys.exit(__doc__)
+
+
+main()

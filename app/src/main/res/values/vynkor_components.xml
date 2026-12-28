@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <dimen name="screen_gutter">20dp</dimen>
 
     <style name="VynkorScreenHeading">
-        <item name="android:accessibilityHeading">true</item>
+        <item name="android:accessibilityHeading" tools:targetApi="28">true</item>
         <item name="android:textAppearance">@style/TextAppearance.Vynkor.ScreenTitle</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
@@ -13,7 +13,7 @@
         <item name="android:layout_marginStart">16dp</item>
         <item name="android:layout_marginTop">24dp</item>
         <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:accessibilityHeading">true</item>
+        <item name="android:accessibilityHeading" tools:targetApi="28">true</item>
         <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
         <item name="android:textColor">?attr/colorPrimary</item>
     </style>

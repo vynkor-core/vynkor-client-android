@@ -50,6 +50,8 @@ object ProfileStore {
     }
 
     fun setActive(context: Context, id: String) {
+        // choosing a computer means wanting to talk to it
+        AppPrefs.setStayDisconnected(context, false)
         prefs(context).edit().putString(KEY_ACTIVE, id).apply()
     }
 
@@ -71,6 +73,7 @@ object ProfileStore {
 
     fun delete(context: Context, id: String) {
         val list = load(context).toMutableList()
+        list.filter { it.id == id }.forEach { RemovedHosts.remember(context, it) }
         list.removeAll { it.id == id }
         persist(context, list)
         if (prefs(context).getString(KEY_ACTIVE, null) == id) {
@@ -81,6 +84,7 @@ object ProfileStore {
     /** Backup restore path: replaces the whole profile set atomically. */
     fun replaceAll(context: Context, profiles: List<HostProfile>) {
         persist(context, profiles)
+        RemovedHosts.forget(context, profiles.map { it.id })
         prefs(context).edit()
             .putString(KEY_ACTIVE, profiles.firstOrNull()?.id)
             .apply()

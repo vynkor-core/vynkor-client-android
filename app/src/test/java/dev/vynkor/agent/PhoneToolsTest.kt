@@ -38,6 +38,7 @@ class PhoneToolsTest {
             phone.tools.map { it.name }.toSet(),
         )
         assertFalse(phone.note().contains("not allowed"))
+        assertTrue(phone.note().startsWith(PhoneTools.BRIEF))
         listOf(phone.forAgent(), phone.forHostModel(), phone.forCloud()).forEach { assertEquals(15, it.length()) }
         // the limits of the agent plugin's goal_start.device_tools
         phone.tools.forEach {
@@ -122,5 +123,11 @@ class PhoneToolsTest {
         }
         assertEquals(1, cancelled)
         assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `the note fits the computer's limit with nothing allowed`() {
+        val note = PhoneTools(has = { false }, screen = "Возможности телефона") { _, _ -> error("not called") }.note()
+        assertTrue("${note.toByteArray().size}", note.toByteArray().size <= 1000)
     }
 }

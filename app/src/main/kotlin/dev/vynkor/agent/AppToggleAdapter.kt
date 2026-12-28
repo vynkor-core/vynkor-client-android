@@ -13,7 +13,7 @@ data class AppToggleRow(
     val packageName: String,
     val label: String,
     val icon: Drawable?,
-    val muted: Boolean,
+    var muted: Boolean,
 )
 
 class AppToggleAdapter(
@@ -40,8 +40,10 @@ class AppToggleAdapter(
             // Detach before setting checked state — recycled rows would
             // otherwise fire the listener with a stale row's position.
             binding.appSwitch.setOnCheckedChangeListener(null)
-            binding.appSwitch.isChecked = row.muted
+            // on means «send to the computer»
+            binding.appSwitch.isChecked = !row.muted
             binding.appSwitch.setOnCheckedChangeListener { _, checked ->
+                row.muted = !checked // the row may be bound again before the list is reloaded
                 onToggle(row, checked)
             }
             itemView.setOnClickListener { binding.appSwitch.toggle() }

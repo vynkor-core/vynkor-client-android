@@ -1,5 +1,6 @@
 package dev.vynkor.agent.caps
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -40,6 +41,7 @@ class WifiProviderImpl(context: Context) : WifiProvider {
         )
     }
 
+    @SuppressLint("MissingPermission") // locationGranted() above
     override fun scan(): List<WifiNetwork> {
         if (!locationGranted()) return emptyList()
         val wifi = ctx.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return emptyList()

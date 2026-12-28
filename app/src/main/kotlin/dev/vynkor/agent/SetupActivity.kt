@@ -21,10 +21,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.AgentPermissions
-import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AppPrefs
-import dev.vynkor.agent.agent.DeviceIdentity
-import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
 import dev.vynkor.agent.databinding.ActivitySetupBinding
@@ -33,7 +30,7 @@ import kotlinx.coroutines.launch
 
 /**
  * First-launch wizard: welcome → where the QR code
- * is → pair via QR or manual form → progressive permissions with explanations → live first connection.
+ * is → pair via QR or a pasted link → the few permissions worth asking for now → live first connection.
  * Auto-shown by HomeActivity while no host profile exists and the wizard
  * was not completed or skipped; every step says what stays optional.
  */
@@ -41,48 +38,30 @@ class SetupActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySetupBinding
 
-    /** Permission rows of the permissions step, in display order. */
-    private val permRows = listOfNotNull(
-        // Android 17: without it the host on the LAN is unreachable at all.
-        if (Build.VERSION.SDK_INT >= 37) {
+    /** Only what the first conversation needs; the rest is on the Capabilities screen. */
+    private val permRows: List<PermRow>
+        get() = listOfNotNull(
+            // Android 17: without it the host on the LAN is unreachable at all.
             PermRow(
                 AgentPermissions.ACCESS_LOCAL_NETWORK,
                 R.string.wizard_perm_lan_title,
                 R.string.wizard_perm_lan_subtitle,
-            )
-        } else {
-            null
-        },
-        PermRow(
-            Manifest.permission.CAMERA,
-            R.string.wizard_perm_camera_title,
-            R.string.wizard_perm_camera_subtitle,
-        ),
-        PermRow(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            R.string.wizard_perm_location_title,
-            R.string.wizard_perm_location_subtitle,
-        ),
-        PermRow(
-            Manifest.permission.RECORD_AUDIO,
-            R.string.wizard_perm_mic_title,
-            R.string.wizard_perm_mic_subtitle,
-        ),
-        PermRow(
-            Manifest.permission.READ_CONTACTS,
-            R.string.wizard_perm_contacts_title,
-            R.string.wizard_perm_contacts_subtitle,
-        ),
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ).takeIf {
+                Build.VERSION.SDK_INT >= 37 && ProfileStore.active(this)?.let { p -> AgentPermissions.onLocalNetwork(p.hostUrl) } == true
+            },
+            PermRow(
+                Manifest.permission.RECORD_AUDIO,
+                R.string.wizard_perm_mic_title,
+                R.string.wizard_perm_mic_subtitle,
+            ),
             PermRow(
                 Manifest.permission.POST_NOTIFICATIONS,
                 R.string.wizard_perm_notif_title,
                 R.string.wizard_perm_notif_subtitle,
-            )
-        } else {
-            null
-        },
-    )
+            ).takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+        )
+
+    private val connection = HostConnectionStarter(this)
 
     private data class PermRow(val perm: String, val title: Int, val subtitle: Int)
 
@@ -104,17 +83,21 @@ class SetupActivity : AppCompatActivity() {
         if (granted) {
             scanLauncher.launch(scanOptions())
         } else {
-            // Camera is only needed for QR scanning — manual entry still works.
-            showStep(STEP_MANUAL)
-            Snackbar.make(binding.root, R.string.camera_denied, Snackbar.LENGTH_LONG).show()
+            // the link under the button works without a camera
+            Snackbar.make(binding.root, R.string.camera_denied, Snackbar.LENGTH_LONG)
+                .setAction(R.string.open_settings) { AgentPermissions.openAppSettings(this) }
+                .show()
         }
     }
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { _ ->
+    ) { granted ->
         renderPermissionRows()
+        if (!granted) offerAppSettings(askedPermission)
     }
+
+    private var askedPermission = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppPrefs.applyTheme(this)
@@ -126,7 +109,8 @@ class SetupActivity : AppCompatActivity() {
 
         // The wizard only makes sense for a blank slate; otherwise it would
         // fight the normal Hosts management flow.
-        if (ProfileStore.list(this).isNotEmpty()) {
+        // A recreated wizard goes on where it was: the computer may be its own.
+        if (savedInstanceState == null && ProfileStore.list(this).isNotEmpty()) {
             finish()
             return
         }
@@ -144,13 +128,8 @@ class SetupActivity : AppCompatActivity() {
                 cameraLauncher.launch(Manifest.permission.CAMERA)
             }
         }
-        binding.wizardManual.setOnClickListener { showStep(STEP_MANUAL) }
+        binding.wizardLink.setOnClickListener { askPairingLink { onProfileReady() } }
         binding.wizardSkip.setOnClickListener { skip() }
-
-        binding.manualDeviceId.setText(DeviceIdentity.deviceId(this).ifBlank { suggestDeviceId() })
-        binding.manualUserId.setText("default")
-        binding.manualSave.setOnClickListener { saveManual() }
-        binding.manualBack.setOnClickListener { showStep(STEP_GUIDE) }
 
         binding.permsContinue.setOnClickListener { startConnection() }
         renderPermissionRows()
@@ -163,11 +142,18 @@ class SetupActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, backToStart)
         observeConnection()
-        showStep(STEP_WELCOME)
+        showStep(savedInstanceState?.getInt(STATE_STEP) ?: STEP_WELCOME)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_STEP, binding.wizardFlipper.displayedChild)
     }
 
     override fun onResume() {
         super.onResume()
+        // added by hand on the developers' form
+        if (ProfileStore.active(this)?.cloud == false && binding.wizardFlipper.displayedChild == STEP_GUIDE) onProfileReady()
         // signed in instead of pairing: there is someone to talk to already
         if (ProfileStore.list(this).any { it.cloud } && binding.wizardFlipper.displayedChild == STEP_WELCOME) {
             AppPrefs.setWizardCompleted(this)
@@ -181,42 +167,21 @@ class SetupActivity : AppCompatActivity() {
         .setBeepEnabled(false)
         .setOrientationLocked(true)
 
-    private fun suggestDeviceId(): String =
-        "phone-" + java.util.UUID.randomUUID().toString().take(4)
-
-    // ------------------------------------------------------------- manual
-
-    private fun saveManual() {
-        val profile = HostProfile(
-            name = binding.manualName.text?.toString()?.trim().orEmpty(),
-            hostUrl = binding.manualHostUrl.text?.toString()?.trim().orEmpty(),
-            deviceId = binding.manualDeviceId.text?.toString()?.trim().orEmpty(),
-            userId = binding.manualUserId.text?.toString()?.trim().orEmpty().ifBlank { "default" },
-            jwtToken = binding.manualJwt.text?.toString()?.trim().orEmpty(),
-            deviceSecret = binding.manualSecret.text?.toString()?.trim().orEmpty(),
-        )
-        if (profile.hostUrl.isBlank()) {
-            Snackbar.make(binding.root, R.string.host_url_required, Snackbar.LENGTH_SHORT).show()
-            return
-        }
-        DeviceIdentity.setDeviceId(this, profile.deviceId)
-        ProfileStore.save(this, profile)
-        ProfileStore.setActive(this, profile.id)
-        onProfileReady()
-    }
-
     /** A profile exists from here on — permissions and connection follow. */
     private fun onProfileReady() {
         AppPrefs.setWizardCompleted(this)
+        renderPermissionRows()
         showStep(STEP_PERMS)
     }
 
     private fun skip() {
-        AppPrefs.setWizardCompleted(this)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.wizard_skip_confirm_title)
             .setMessage(R.string.wizard_skip_confirm_body)
-            .setPositiveButton(R.string.wizard_skip_yes) { _, _ -> finish() }
+            .setPositiveButton(R.string.wizard_skip_yes) { _, _ ->
+                AppPrefs.setWizardCompleted(this)
+                finish()
+            }
             .setNegativeButton(R.string.wizard_skip_no, null)
             .show()
     }
@@ -248,7 +213,10 @@ class SetupActivity : AppCompatActivity() {
                 ),
             )
             if (!granted) {
-                item.root.setOnClickListener { permLauncher.launch(row.perm) }
+                item.root.setOnClickListener {
+                    askedPermission = row.perm
+                    permLauncher.launch(row.perm)
+                }
             } else {
                 item.root.isClickable = false
             }
@@ -260,7 +228,12 @@ class SetupActivity : AppCompatActivity() {
 
     private fun startConnection() {
         showStep(STEP_CONNECT)
-        if (AgentHolder.agent == null) AgentService.start(this) else AgentService.restartIfRunning(this)
+        connection.start(retry = AgentHolder.agent != null)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        connection.onPermissionResult(requestCode)
     }
 
     private fun observeConnection() {
@@ -280,7 +253,7 @@ class SetupActivity : AppCompatActivity() {
                         is HostStatus.Unreachable ->
                             Triple(getString(R.string.status_unreachable_fmt, status.reason), R.color.error, false)
                         is HostStatus.Connected ->
-                            Triple(getString(R.string.service_connected_to, host), R.color.primary, true)
+                            Triple(getString(R.string.setup_connected_to, host), R.color.primary, true)
                     }
                     binding.connectStatus.text = text
                     binding.connectStatus.setTextColor(ContextCompat.getColor(this@SetupActivity, colorRes))
@@ -295,20 +268,19 @@ class SetupActivity : AppCompatActivity() {
 
     /** System back walks the steps before pairing instead of leaving the wizard. */
     private val backToStart = object : androidx.activity.OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() =
-            showStep(if (binding.wizardFlipper.displayedChild == STEP_MANUAL) STEP_GUIDE else STEP_WELCOME)
+        override fun handleOnBackPressed() = showStep(STEP_WELCOME)
     }
 
     private fun showStep(step: Int) {
         binding.wizardFlipper.displayedChild = step
-        backToStart.isEnabled = step == STEP_GUIDE || step == STEP_MANUAL
+        backToStart.isEnabled = step == STEP_GUIDE
     }
 
     private companion object {
+        const val STATE_STEP = "state_step"
         const val STEP_WELCOME = 0
-        const val STEP_MANUAL = 1
-        const val STEP_PERMS = 2
-        const val STEP_CONNECT = 3
-        const val STEP_GUIDE = 4
+        const val STEP_PERMS = 1
+        const val STEP_CONNECT = 2
+        const val STEP_GUIDE = 3
     }
 }

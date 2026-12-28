@@ -311,4 +311,48 @@ class ChatStoreTest {
             ChatStore.search(context, "s9", "match").map { it.id },
         )
     }
+
+    @Test
+    fun `append keeps what another screen added`() {
+        val chat = Chat(messages = listOf(msg("user", "a")))
+        ChatStore.save(context, "a1", chat)
+        ChatStore.append(context, "a1", chat.id, msg("user", "b"))
+        ChatStore.append(context, "a1", chat.id, msg("assistant", "c"))
+        assertEquals(listOf("a", "b", "c"), ChatStore.load(context, "a1", chat.id)!!.messages.map { it.content })
+        assertNull(ChatStore.append(context, "a1", "gone", msg("user", "d")))
+    }
+
+    // «Clear history» left the texts in the previous-value copy.
+    @Test
+    fun `nothing of a cleared history stays on disk`() {
+        val prefs = context.getSharedPreferences("vynkor_chat", Context.MODE_PRIVATE)
+        prefs.edit().putString("corrupt_1_c1", "{secret").putString("corrupt_1_other", "{x").commit()
+        listOf("one", "two").forEach { ChatStore.save(context, "c1", Chat(id = it, messages = listOf(msg("user", "secret $it")))) }
+        ChatStore.awaitPendingWrites()
+
+        ChatStore.clear(context, "c1")
+        ChatStore.awaitPendingWrites()
+
+        assertFalse(prefs.all.values.any { it.toString().contains("secret") })
+        assertNotNull(prefs.getString("corrupt_1_other", null))
+    }
+
+    @Test
+    fun `a deleted chat is not kept as the previous value`() {
+        ChatStore.save(context, "d1", Chat(id = "x", messages = listOf(msg("user", "secret"))))
+        ChatStore.awaitPendingWrites()
+        ChatStore.delete(context, "d1", "x")
+        ChatStore.awaitPendingWrites()
+        val prefs = context.getSharedPreferences("vynkor_chat", Context.MODE_PRIVATE)
+        assertFalse(prefs.all.values.any { it.toString().contains("secret") })
+    }
+
+    @Test
+    fun `error details survive a reload`() {
+        val chat = Chat(messages = listOf(ChatMessage("error", "Too often", details = "HTTP 429")))
+        ChatStore.save(context, "e1", chat)
+        ChatStore.awaitPendingWrites()
+        ChatStore.resetForTests()
+        assertEquals("HTTP 429", ChatStore.load(context, "e1", chat.id)!!.messages.single().details)
+    }
 }

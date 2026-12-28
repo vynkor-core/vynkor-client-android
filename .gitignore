@@ -9,9 +9,9 @@
 .idea/
 *.iml
 
-# On-device STT binaries (fetch with scripts/fetch-stt-assets.sh)
-/app/libs/
+# Speech models (scripts/publish-stt-model.sh fetch)
 /models/
+/app/libs/
 
 # Local agent artifacts (run-continuation state)
 /.omo/
@@ -21,3 +21,4 @@
 
 # Local agent artifacts
 /.omo/
+/speech/target/

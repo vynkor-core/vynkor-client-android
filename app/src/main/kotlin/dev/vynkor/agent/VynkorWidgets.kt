@@ -184,7 +184,7 @@ private fun openChat(context: Context, action: String?): PendingIntent {
     val intent = if (ProfileStore.active(context) == null) {
         Intent(context, HomeActivity::class.java)
     } else {
-        Intent(context, ChatActivity::class.java).apply {
+        ChatActivity.open(context).apply {
             if (action != null) {
                 putExtra(ChatActivity.EXTRA_NEW_CHAT, true)
                 putExtra(ChatActivity.EXTRA_AUTO_ACTION, action)

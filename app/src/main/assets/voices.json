@@ -1,0 +1,20 @@
+{
+  "packs": [
+    {
+      "id": "supertonic-3-475c3869",
+      "name": "supertonic-3",
+      "url": "https://dl.vynkor.win/android/tts/supertonic-3-475c3869/voice.zip",
+      "size": 124037636,
+      "sha256": "475c38699c2a367a7b96136ef1e6336f64d0a54cc4f66b6e78d9f5d6f24e38e6",
+      "unpacked": 145310775
+    },
+    {
+      "id": "piper-dmitri-d418c57c",
+      "name": "piper-dmitri",
+      "url": "https://dl.vynkor.win/android/tts/piper-dmitri-d418c57c/voice.zip",
+      "size": 63605058,
+      "sha256": "d418c57cd901f1fc89e0708d845f3d2ce42eed3b2683691ffe2ab38a76758a14",
+      "unpacked": 72571550
+    }
+  ]
+}

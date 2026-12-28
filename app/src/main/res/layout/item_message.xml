@@ -53,6 +53,19 @@
             app:layout_constraintStart_toStartOf="@id/messageText"
             app:layout_constraintTop_toBottomOf="@id/messageText" />
 
+        <!-- Error-only: the raw text behind the readable one. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/detailsAction"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/error_details"
+            android:textColor="@color/error"
+            android:visibility="gone"
+            app:layout_constraintStart_toEndOf="@id/retryAction"
+            app:layout_constraintTop_toBottomOf="@id/messageText" />
+
         <!-- Assistant-only actions under the text; shifted so the first icon lines up with it. -->
         <LinearLayout
             android:id="@+id/footerRow"
@@ -74,7 +87,7 @@
                 android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_copy"
-                android:tint="@color/on_surface_variant"
+                app:tint="@color/on_surface_variant"
                 android:visibility="gone" />
 
             <ImageButton
@@ -86,7 +99,7 @@
                 android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_volume"
-                android:tint="@color/on_surface_variant"
+                app:tint="@color/on_surface_variant"
                 android:visibility="gone" />
 
             <ImageButton
@@ -98,7 +111,7 @@
                 android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_more_vert"
-                android:tint="@color/on_surface_variant"
+                app:tint="@color/on_surface_variant"
                 android:visibility="gone" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>

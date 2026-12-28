@@ -3,13 +3,15 @@ package dev.vynkor.agent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
-import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityNotificationFilterBinding
+import dev.vynkor.agent.notifications.NotificationAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,12 +35,15 @@ class NotificationFilterActivity : AppCompatActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        adapter = AppToggleAdapter(onToggle = { row, muted ->
-            AppPrefs.setMuted(this, row.packageName, muted)
+        adapter = AppToggleAdapter(onToggle = { row, forwarded ->
+            AppPrefs.setMuted(this, row.packageName, !forwarded)
             updateSubtitle()
         })
         binding.apps.layoutManager = LinearLayoutManager(this)
         binding.apps.adapter = adapter
+
+        binding.allowAccess.setOnClickListener { NotificationAccess.open(this) }
+        binding.accessBlocked.setOnClickListener { AgentPermissions.openAppSettings(this) }
 
         lifecycleScope.launch {
             val rows = withContext(Dispatchers.IO) { loadApps() }
@@ -47,10 +52,15 @@ class NotificationFilterActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateSubtitle()
+    }
+
     private fun loadApps(): List<AppToggleRow> {
         val pm = packageManager
         return pm.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
+            .filter { it.packageName != packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
             .map { info ->
                 val label = runCatching { info.loadLabel(pm).toString() }
                     .getOrDefault(info.packageName)
@@ -68,10 +78,13 @@ class NotificationFilterActivity : AppCompatActivity() {
         runCatching { info.loadIcon(pm) }.getOrNull()
 
     private fun updateSubtitle() {
+        val granted = NotificationAccess.granted(this)
+        binding.accessCard.isVisible = !granted
+        binding.apps.isVisible = granted
+        binding.subtitle.isVisible = granted
         val muted = AppPrefs.mutedPackages(this).size
         binding.subtitle.text =
             if (muted == 0) getString(R.string.notif_filter_all_forwarded)
             else getString(R.string.notif_filter_muted_fmt, muted)
-        binding.subtitle.visibility = View.VISIBLE
     }
 }

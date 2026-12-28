@@ -17,6 +17,7 @@ object AppPrefs {
     private const val KEY_TYPEWRITER = "typewriter_enabled"
     private const val KEY_HAPTICS = "haptics_enabled"
     private const val KEY_MUTED_PACKAGES = "muted_notification_packages"
+    private const val KEY_STAY_DISCONNECTED = "stay_disconnected"
     private const val KEY_NOTIF_MODE = "service_notification_mode"
 
     const val THEME_SYSTEM = "system"
@@ -49,6 +50,14 @@ object AppPrefs {
         prefs(context).edit().putString(KEY_ACCENT, value).apply()
     }
 
+    /** The user pressed Disconnect: nothing reconnects until they ask for it. */
+    fun stayDisconnected(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_STAY_DISCONNECTED, false)
+
+    fun setStayDisconnected(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_STAY_DISCONNECTED, value).apply()
+    }
+
     /** Service-notification detail level: see [MODE_*] constants. */
     const val NOTIF_DETAILED = "detailed"
     const val NOTIF_MINIMAL = "minimal"
@@ -71,9 +80,17 @@ object AppPrefs {
     }
 
     private const val KEY_CONV_MODE = "conversation_mode"
+    private const val KEY_SPEECH_LANG = "speech_lang"
     private const val KEY_PROJECTS_EXPANDED = "drawer_projects_expanded"
 
     /** TTS finished -> auto-start dictation again (hands-free loop). */
+    /** The language of on-device dictation as the model names it; null until chosen. */
+    fun speechLang(context: Context): String? = prefs(context).getString(KEY_SPEECH_LANG, null)
+
+    fun setSpeechLang(context: Context, lang: String) {
+        prefs(context).edit().putString(KEY_SPEECH_LANG, lang).apply()
+    }
+
     fun convMode(context: Context): Boolean =
         prefs(context).getBoolean(KEY_CONV_MODE, false)
 

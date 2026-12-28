@@ -1,13 +1,15 @@
 package dev.vynkor.agent
 
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.DeviceIdentity
+import dev.vynkor.agent.agent.EventLog
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.PairingPayload
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.RemovedHosts
 import dev.vynkor.agent.agent.TicketExchange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,14 +47,15 @@ object PairingApplier {
     ): Decision {
         val profile = when (val parsed = PairingPayload.parseWithReason(raw)) {
             is PairingPayload.Result.Ok -> parsed.profile
-            is PairingPayload.Result.Invalid -> return Decision.Rejected(parsed.reason)
+            is PairingPayload.Result.Invalid -> {
+                EventLog.push("pair", "rejected: ${parsed.reason}")
+                return Decision.Rejected(activity.getString(explain(parsed.reason)))
+            }
             is PairingPayload.Result.Ticket -> {
                 if (external) {
-                    confirm(activity, parsed.ws, activity.getString(R.string.pair_ticket_device)) {
-                        exchange(activity, parsed, onApplied)
-                    }
+                    confirm(activity, parsed.ws) { trade(activity, parsed, onApplied) }
                 } else {
-                    exchange(activity, parsed, onApplied)
+                    trade(activity, parsed, onApplied)
                 }
                 return Decision.PendingConfirmation
             }
@@ -62,21 +65,40 @@ object PairingApplier {
             onApplied(profile)
             return Decision.Applied(profile)
         }
-        confirm(activity, profile.hostUrl, profile.deviceId) {
+        confirm(activity, profile.hostUrl) {
             apply(activity, profile)
             onApplied(profile)
         }
         return Decision.PendingConfirmation
     }
 
-    private fun confirm(activity: AppCompatActivity, host: String, device: String, onYes: () -> Unit) {
+    private fun confirm(activity: AppCompatActivity, host: String, onYes: () -> Unit) {
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.pair_confirm_title)
-            .setMessage(activity.getString(R.string.pair_confirm_message, host, device))
+            .setMessage(activity.getString(R.string.pair_confirm_message, address(host)))
             .setPositiveButton(R.string.pair_confirm_yes) { _, _ -> onYes() }
             .setNegativeButton(R.string.pair_confirm_no, null)
             .show()
     }
+
+    /** The address as people know it, without the scheme and path. */
+    private fun address(url: String): String = url.substringAfter("://").substringBefore('/')
+
+    /** Why a link or a trade failed, in words that say what to do; the raw reason is in the event log. */
+    private fun explain(raw: String): Int = when {
+        "v1 rejected" in raw -> R.string.pair_err_old_host
+        "unsupported pairing version" in raw -> R.string.pair_err_old_app
+        "refused the ticket" in raw -> R.string.pair_err_used
+        "cannot reach" in raw -> R.string.pair_err_unreachable
+        "certificate" in raw || "cert" in raw -> R.string.pair_err_certificate
+        else -> R.string.pair_err_broken
+    }
+
+    private fun trade(
+        activity: AppCompatActivity,
+        ticket: PairingPayload.Result.Ticket,
+        onApplied: (HostProfile) -> Unit,
+    ) = AgentPermissions.beforePairing(activity, ticket.ws) { exchange(activity, ticket, onApplied) }
 
     /** CD-01: trade the single-use ticket at the host, then apply like a scan. */
     private fun exchange(
@@ -90,11 +112,14 @@ object PairingApplier {
                 apply(activity, profile)
                 onApplied(profile)
             }.onFailure { e ->
-                Toast.makeText(
-                    activity,
-                    activity.getString(R.string.pair_ticket_failed, e.message.orEmpty()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                val reason = e.message.orEmpty()
+                EventLog.push("pair", "failed: $reason")
+                if (activity.isFinishing || activity.isDestroyed) return@onFailure
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.pair_failed_title)
+                    .setMessage(explain(reason))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
             }
         }
     }
@@ -121,18 +146,11 @@ object PairingApplier {
             renewAtMs = profile.renewAtMs,
             deviceSecret = profile.deviceSecret,
             certPem = profile.certPem,
-        ) ?: profile.copy(deviceId = deviceId)
+        ) ?: RemovedHosts.reclaim(activity, profile.copy(deviceId = deviceId))
         ProfileStore.save(activity, merged)
         ProfileStore.setActive(activity, merged.id)
     }
 
     /** Host identity for re-pair matching: scheme-less host:port. */
-    internal fun sameHost(a: String, b: String): Boolean {
-        fun key(u: String): String {
-            val address = u.trim().substringAfter("://")
-            val route = address.substringAfter('/', "")
-            return address.substringBefore('/').lowercase() + if (route.startsWith("r/")) "/$route" else ""
-        }
-        return key(a) == key(b)
-    }
+    internal fun sameHost(a: String, b: String): Boolean = RemovedHosts.hostKey(a) == RemovedHosts.hostKey(b)
 }

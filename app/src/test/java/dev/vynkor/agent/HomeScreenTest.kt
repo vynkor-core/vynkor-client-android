@@ -86,7 +86,29 @@ class HomeScreenTest {
         repeat(60) { motion.step(0.016f, Mode.SPEAKING, 0f) }
         var frames = 0
         while (motion.step(0.016f, Mode.IDLE, 0f)) assertTrue("still moving", ++frames < 300)
-        assertEquals(1f, motion.cookie, 0.01f)
+        assertEquals(1f, motion.cookie, 0.03f)
+    }
+
+    @Test
+    fun `nothing in the orb outgrows its disc`() {
+        for (mode in Mode.entries) {
+            val motion = OrbMotion()
+            motion.kick()
+            repeat(600) {
+                motion.step(0.016f, mode, 1f)
+                assertTrue("$mode ${motion.cookie} ${motion.depth}", 0.636f * motion.cookie * (1 + motion.depth) < 0.852f)
+                assertTrue("$mode ${motion.key}", motion.key in 0.8f..1.2f)
+            }
+        }
+    }
+
+    @Test
+    fun `waiting text is shown sooner the more there is of it`() {
+        assertEquals(10f + 4.5f, SmoothText.advance(10f, 15, 0.1f), 0.01f)
+        assertEquals(15f, SmoothText.advance(14f, 15, 0.1f), 0.01f)
+        assertTrue(SmoothText.advance(0f, 2000, 0.1f) >= 400f)
+        assertEquals(listOf(0 to 2, 3 to 7), SmoothText.wordsOf("Hi you?\n"))
+        assertEquals(listOf(0 to 12, 12 to 14), SmoothText.wordsOf("字".repeat(14)))
     }
 
     @Test

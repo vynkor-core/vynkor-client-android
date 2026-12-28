@@ -254,7 +254,7 @@
                                 android:padding="6dp"
                                 android:scaleType="fitCenter"
                                 android:src="@drawable/ic_stop"
-                                android:tint="?attr/colorOnSurface" />
+                                app:tint="?attr/colorOnSurface" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                 </FrameLayout>

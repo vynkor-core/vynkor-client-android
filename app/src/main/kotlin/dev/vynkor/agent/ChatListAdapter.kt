@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import dev.vynkor.agent.agent.Chat
+import dev.vynkor.agent.agent.Speakable
 import dev.vynkor.agent.databinding.ItemChatBinding
 import dev.vynkor.agent.databinding.ItemDayHeaderBinding
 
@@ -168,7 +169,8 @@ class ChatListAdapter(
                 )
             binding.chatPreview.text =
                 if (q == null) {
-                    chat.messages.lastOrNull()?.content.orEmpty()
+                    val last = chat.messages.lastOrNull()?.content.orEmpty().take(300)
+                    Speakable.of(last).ifBlank { last }.replace('\n', ' ')
                 } else {
                     snippet(chat, q)?.let { highlighted(it, q, highlightColor) } ?: ""
                 }

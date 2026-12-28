@@ -14,16 +14,14 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dev.vynkor.agent.agent.AgentHolder
-import dev.vynkor.agent.agent.AgentPermissions
 import dev.vynkor.agent.agent.AgentService
-import dev.vynkor.agent.agent.DeviceIdentity
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.PairingPayload
 import dev.vynkor.agent.agent.ProfileStore
@@ -39,7 +37,7 @@ class HostsActivity : AppCompatActivity() {
 
     private lateinit var adapter: ProfileAdapter
     private lateinit var binding: ActivityHostsBinding
-    private var pendingServiceStart = false
+    private val connection = HostConnectionStarter(this)
 
     private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
         if (result.contents == null) {
@@ -96,19 +94,12 @@ class HostsActivity : AppCompatActivity() {
                         .putExtra(ProfileActivity.EXTRA_PROFILE_ID, profile.id)
                 )
             },
-            onDelete = { profile ->
-                val wasActive = ProfileStore.active(this)?.id == profile.id
-                ProfileStore.delete(this, profile.id)
-                if (wasActive) AgentService.restartIfRunning(this)
-                refresh()
-            },
+            onDelete = ::confirmDelete,
         )
         binding.profiles.layoutManager = LinearLayoutManager(this)
         binding.profiles.adapter = adapter
 
-        binding.addProfile.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-        }
+        binding.addProfile.setOnClickListener { askPairingLink(::onPaired) }
 
         handlePairIntent(intent)
     }
@@ -178,21 +169,7 @@ class HostsActivity : AppCompatActivity() {
      * confirm dialog (PairingApplier).
      */
     private fun onPairingPayload(raw: String, external: Boolean) {
-        when (val decision = PairingApplier.handle(this, raw, external) { applied ->
-            refresh()
-            Toast.makeText(
-                this,
-                getString(R.string.paired_and_connected, applied.name),
-                Toast.LENGTH_SHORT,
-            ).show()
-            // A running agent is still bound to the previous credentials;
-            // without a restart the new pairing never took effect.
-            if (AgentHolder.agent == null) {
-                startServiceAfterPermissions()
-            } else {
-                AgentService.restartIfRunning(this)
-            }
-        }) {
+        when (val decision = PairingApplier.handle(this, raw, external, ::onPaired)) {
             is PairingApplier.Decision.Applied -> Unit
             is PairingApplier.Decision.PendingConfirmation -> Unit
             // E-01: v1 payloads carry the host master secret — the reason
@@ -202,16 +179,27 @@ class HostsActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * R-10: the service starts only after the permission dialog has been
-     * resolved (not fire-and-forget alongside it).
-     */
-    private fun startServiceAfterPermissions() {
-        if (AgentPermissions.requestIfNeeded(this, REQUEST_CODE_PERMS)) {
-            pendingServiceStart = true
-        } else {
-            AgentService.start(this)
-        }
+    private fun onPaired(applied: HostProfile) {
+        refresh()
+        Toast.makeText(this, getString(R.string.paired_and_connected, applied.name), Toast.LENGTH_SHORT).show()
+        // A running agent is still bound to the previous credentials;
+        // without a restart the new pairing never took effect.
+        connection.start(retry = AgentHolder.agent != null)
+    }
+
+    /** Its chats stay on the phone, so say how to get them back. */
+    private fun confirmDelete(profile: HostProfile) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.host_delete_title, profile.name.ifBlank { getString(R.string.unnamed_profile) }))
+            .setMessage(R.string.host_delete_message)
+            .setPositiveButton(R.string.delete_profile) { _, _ ->
+                val wasActive = ProfileStore.active(this)?.id == profile.id
+                ProfileStore.delete(this, profile.id)
+                if (wasActive) AgentService.restartIfRunning(this)
+                refresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     override fun onRequestPermissionsResult(
@@ -220,10 +208,7 @@ class HostsActivity : AppCompatActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_PERMS && pendingServiceStart) {
-            pendingServiceStart = false
-            AgentService.start(this)
-        }
+        connection.onPermissionResult(requestCode)
     }
 
     private fun refresh() {
@@ -235,9 +220,5 @@ class HostsActivity : AppCompatActivity() {
         binding.profiles.isVisible = hosts.isNotEmpty()
         binding.noHosts.isVisible = hosts.isEmpty()
         binding.whereQr.isVisible = hosts.isNotEmpty()
-    }
-
-    companion object {
-        private const val REQUEST_CODE_PERMS = 43
     }
 }

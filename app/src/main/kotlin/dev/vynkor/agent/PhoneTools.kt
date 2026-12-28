@@ -66,7 +66,7 @@ internal class PhoneTools(
     /** The phone's own line for any model: its clock and what is not allowed yet. */
     fun note(): String {
         val now = OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
-        val time = "Phone time: $now (${ZoneId.systemDefault().id}); tools answer in UTC, tell the user local time."
+        val time = "$BRIEF Phone time: $now (${ZoneId.systemDefault().id}); tools answer in UTC, tell the user local time."
         if (blocked.isEmpty()) return time
         return "$time The user has not allowed on the phone yet: ${blocked.joinToString()}. When asked for one of " +
             "these, say it can be allowed in this app: Settings, $screen."
@@ -133,6 +133,11 @@ internal class PhoneTools(
     }
 
     companion object {
+        /** For every model that answers in the app: a phone screen is small, and answers may be read aloud. */
+        const val BRIEF = "Answer briefly and to the point, in one to three short sentences, without introductions, " +
+            "repeating the question or offers of more help. Give a long or detailed answer only when the user asks for " +
+            "one or the task itself needs it, such as writing a letter, a list or code."
+
         /** Longest tool answer sent back to the model, in characters. */
         private const val RESULT_MAX = 12_000
 

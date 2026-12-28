@@ -1,8 +1,6 @@
 package dev.vynkor.agent
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -23,9 +21,11 @@ import dev.vynkor.agent.agent.ChatStore
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.HostStatus
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.RemovedHosts
 import dev.vynkor.agent.agent.SecurityStore
 import dev.vynkor.agent.agent.VoiceStore
 import dev.vynkor.agent.databinding.ActivityMainBinding
+import dev.vynkor.agent.notifications.NotificationAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -156,6 +156,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AgentService.refreshNotification(this) // allowed in system settings meanwhile
         refresh()
     }
 
@@ -178,21 +179,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun notificationSubtitle(): String {
+        if (!NotificationAccess.granted(this)) return getString(R.string.notif_access_off)
         val muted = AppPrefs.mutedPackages(this).size
         return if (muted == 0) getString(R.string.notif_filter_all_forwarded)
         else getString(R.string.notif_filter_muted_fmt, muted)
     }
 
     private fun capsSubtitle(): String {
-        val runtimeCaps = listOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.READ_CONTACTS,
-        )
-        val on = runtimeCaps.count {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-        return getString(R.string.caps_subtitle_fmt, on, runtimeCaps.size)
+        val (on, all) = CapPermissionsActivity.count(this)
+        return getString(R.string.caps_subtitle_fmt, on, all)
     }
 
     /** Current in-app language or "system default". */
@@ -382,7 +377,7 @@ class MainActivity : AppCompatActivity() {
                                     return@launch
                                 }
                                 // New profile set — drop the live connection.
-                                AgentService.stop(this@MainActivity)
+                                AgentService.restartIfRunning(this@MainActivity)
                                 refresh()
                                 toast(R.string.data_restored)
                             }
@@ -395,17 +390,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmClearHistory() {
-        val profiles = ProfileStore.list(this)
-        val chats = profiles.sumOf { ChatStore.list(this, it.id).size }
+        // also the chats of computers taken off the list, and of a signed-out account
+        val owners = (ProfileStore.list(this).map { it.id } + RemovedHosts.ids(this) + HostProfile.CLOUD_ID).distinct()
+        val chats = owners.sumOf { ChatStore.list(this, it).size }
         if (chats == 0) {
             toast(R.string.data_history_empty)
             return
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.data_clear_history)
-            .setMessage(getString(R.string.data_clear_confirm_fmt, chats))
+            .setMessage(resources.getQuantityString(R.plurals.data_clear_confirm, chats, chats))
             .setPositiveButton(R.string.delete_chat) { _, _ ->
-                profiles.forEach { ChatStore.clear(this, it.id) }
+                owners.forEach { ChatStore.clear(this, it) }
+                RemovedHosts.forget(this, owners)
                 refresh()
             }
             .setNegativeButton(R.string.cancel, null)

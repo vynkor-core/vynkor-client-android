@@ -16,6 +16,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Gravity
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import dev.vynkor.agent.agent.AttachmentStore
 import dev.vynkor.agent.agent.ChatMessage
@@ -34,8 +35,8 @@ import io.noties.prism4j.Prism4j
  * and only changed rows rebind (no more full `notifyDataSetChanged`).
  * Stable ids come from [ChatMessage.id] (R-25).
  *
- * Assistant messages support a typewriter reveal ([startTyping]/[stepTyping]):
- * the full text is already persisted — only the rendered prefix grows.
+ * The words of a new answer fade in ([startTyping], [SmoothText]): the full
+ * text is already persisted and set, only its look changes.
  */
 class ChatAdapter(
     private val onUserLongPress: (ChatMessage, View) -> Unit,
@@ -45,6 +46,7 @@ class ChatAdapter(
     private val onTypingTap: (() -> Unit)? = null,
     private val onAttachmentTap: ((String, dev.vynkor.agent.agent.Attachment) -> Unit)? = null,
     private val onRetry: ((ChatMessage) -> Unit)? = null,
+    private val onDetails: ((ChatMessage) -> Unit)? = null,
 ) : ListAdapter<ChatMessage, ChatAdapter.Holder>(DIFF) {
 
     /** Chat id owning the current list; used to resolve attachment paths. */
@@ -56,8 +58,16 @@ class ChatAdapter(
 
     private var speaking: ChatMessage? = null
 
+    /** Whether new words fade in at all. */
+    var fades: () -> Boolean = { true }
+
     private var typingId: String? = null
-    private var typingRevealed: Int = 0
+    private var typingFrom = 0
+
+    /** How much of the growing answer was visible when it was replaced. */
+    var liveShown = 0
+        private set
+    private var liveText: SmoothText? = null
 
     /**
      * The list last handed to [submitList]. [currentList] lags behind it
@@ -67,14 +77,18 @@ class ChatAdapter(
      */
     private var latest: List<ChatMessage> = emptyList()
 
-    fun submit(messages: List<ChatMessage>) {
+    fun submit(messages: List<ChatMessage>, onShown: () -> Unit = {}) {
+        if (messages.none { it.id == liveId }) {
+            liveText?.let { liveShown = it.shown }
+            liveText = null
+        }
         latest = messages.toList()
         // Last row rebinds so Retry tracks which error is the latest turn.
         submitList(latest) {
             if (itemCount > 0) notifyItemChanged(itemCount - 1)
+            onShown()
         }
         typingId = null
-        typingRevealed = 0
         speaking = null
     }
 
@@ -102,7 +116,6 @@ class ChatAdapter(
         latest = emptyList()
         submitList(latest)
         typingId = null
-        typingRevealed = 0
         speaking = null
     }
 
@@ -116,29 +129,19 @@ class ChatAdapter(
         message?.let { m -> currentList.indexOf(m).takeIf { it >= 0 }?.let { notifyItemChanged(it) } }
     }
 
-    fun startTyping(message: ChatMessage) {
+    /** The words of [message] fade in one after another instead of standing there at once. */
+    fun startTyping(message: ChatMessage, from: Int = 0) {
         finishTyping()
         typingId = message.id
-        typingRevealed = 0
+        typingFrom = from
         currentList.indexOfFirst { it.id == message.id }
             .takeIf { it >= 0 }
             ?.let { notifyItemChanged(it) }
     }
 
-    /** Advances the reveal by [chars]; true when nothing is left to reveal. */
-    fun stepTyping(messageId: String, chars: Int): Boolean {
-        if (typingId != messageId || chars <= 0) return true
-        val idx = currentList.indexOfFirst { it.id == messageId }
-        val total = currentList.getOrNull(idx)?.content?.length ?: return true
-        typingRevealed += chars
-        if (idx in 0 until itemCount) notifyItemChanged(idx, TYPING_PAYLOAD)
-        return typingRevealed >= total
-    }
-
     fun finishTyping() {
         val id = typingId ?: return
         typingId = null
-        typingRevealed = 0
         currentList.indexOfFirst { it.id == id }
             .takeIf { it >= 0 }
             ?.let { notifyItemChanged(it) }
@@ -147,26 +150,24 @@ class ChatAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
         Holder(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
+    override fun onViewRecycled(holder: Holder) = holder.recycled()
+
     override fun onBindViewHolder(holder: Holder, position: Int) {
         holder.bind(getItem(position), speaking == getItem(position), isRetryable(position))
-    }
-
-    override fun onBindViewHolder(
-        holder: Holder,
-        position: Int,
-        payloads: List<Any>,
-    ) {
-        if (payloads.isEmpty()) {
-            onBindViewHolder(holder, position)
-        } else {
-            holder.renderAssistantText(getItem(position))
-        }
     }
 
     inner class Holder(private val binding: ItemMessageBinding) :
         RecyclerView.ViewHolder(binding.root) {
         private val ctx = binding.root.context
         private var markwon: Markwon? = null
+        private var shownId: String? = null
+        private val smooth = SmoothText(binding.messageText, waits = { itemView.alpha < 0.9f }) { if (shownId == typingId) typingId = null }
+
+        fun recycled() {
+            if (shownId == typingId) typingId = null
+            smooth.forget()
+            shownId = null
+        }
         private val userContentColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorOnPrimaryContainer,
@@ -174,9 +175,12 @@ class ChatAdapter(
 
 
         fun bind(message: ChatMessage, isSpeaking: Boolean, retryable: Boolean = false) {
+            if (message.id != shownId) smooth.forget()
+            shownId = message.id
             val lp = binding.bubble.layoutParams as FrameLayout.LayoutParams
             renderAttachments(message)
             binding.retryAction.visibility = View.GONE // recycled rows
+            binding.detailsAction.visibility = View.GONE
             // Answers read like a page: full width, no bubble. Bubbles are for people and errors.
             val isAnswer = message.role != "user" && message.role != "error"
             lp.width = if (isAnswer) FrameLayout.LayoutParams.MATCH_PARENT else WRAP_CONTENT
@@ -190,7 +194,7 @@ class ChatAdapter(
                 "user" -> {
                     lp.gravity = Gravity.END
                     binding.bubble.setBackgroundResource(R.drawable.bubble_user)
-                    markwon().setMarkdown(binding.messageText, withCopyMarkers(message.content))
+                    markwon().setMarkdown(binding.messageText, marked(message))
                     binding.messageText.setTextColor(userContentColor)
                     binding.footerRow.visibility = View.GONE
                     itemView.setOnClickListener(null)
@@ -207,6 +211,9 @@ class ChatAdapter(
                     binding.footerRow.visibility = View.GONE
                     binding.retryAction.visibility = if (retryable) View.VISIBLE else View.GONE
                     binding.retryAction.setOnClickListener { onRetry?.invoke(message) }
+                    binding.detailsAction.visibility =
+                        if (onDetails != null && message.details.isNotEmpty()) View.VISIBLE else View.GONE
+                    binding.detailsAction.setOnClickListener { onDetails?.invoke(message) }
                     itemView.setOnClickListener(null)
                     // Error text is what a bug report needs — make it copyable.
                     itemView.setOnLongClickListener {
@@ -253,15 +260,15 @@ class ChatAdapter(
             binding.bubble.layoutParams = lp
         }
 
-        /** Payload path (typewriter ticks): text-only rebind, no full reset. */
-        fun renderAssistantText(message: ChatMessage) {
-            val revealed = if (message.id == typingId) typingRevealed else -1
-            val typing = revealed in 0 until message.content.length
-            if (typing) {
-                // Partial reveal renders plain flowing text; markdown lands once.
-                binding.messageText.text = message.content.take(revealed)
-            } else {
-                markwon().setMarkdown(binding.messageText, withCopyMarkers(message.content))
+        private fun renderAssistantText(message: ChatMessage) {
+            markwon().setMarkdown(binding.messageText, marked(message))
+            when {
+                message.id == typingId -> smooth.track(message.id, typingFrom)
+                message.id == liveId && fades() -> {
+                    liveText = smooth
+                    smooth.track(message.id)
+                }
+                else -> smooth.forget()
             }
             itemView.setOnClickListener(
                 if (message.id == typingId) View.OnClickListener { onTypingTap?.invoke() }
@@ -375,21 +382,21 @@ class ChatAdapter(
             )?.also { thumbCache.put(path, it) }
         }
 
+        private fun marked(message: ChatMessage) = withCopyMarkers(message.content, ctx.getString(R.string.copy_code))
+
         private fun markwon(): Markwon = markwon ?: createMarkwon(ctx).also { markwon = it }
 
         private fun color(resId: Int): Int = ContextCompat.getColor(ctx, resId)
     }
 
     companion object {
-        private const val TYPING_PAYLOAD = "typing"
-
         /** Decoded attachment thumbnails, bounded by bytes (~16 MB). */
         private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {
             override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
         }
 
         /**
-         * Fenced code blocks get a tiny "[⧉](vynkor-copy://N)" line right
+         * Fenced code blocks get a "[⧉ Copy](vynkor-copy://N)" line right
          * after the closing fence; the custom link resolver turns a tap on
          * it into "copy block to clipboard". Blocks are stashed in
          * [pendingCodeBlocks] at transform time and looked up on click.
@@ -397,12 +404,12 @@ class ChatAdapter(
         private val pendingCodeBlocks = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
         /** Appends a copy-marker link after every fenced block. */
-        internal fun withCopyMarkers(markdown: String): String {
+        internal fun withCopyMarkers(markdown: String, label: String): String {
             val rx = java.util.regex.Pattern.compile("```[^\n]*\n(.*?)```", java.util.regex.Pattern.DOTALL)
             val m = rx.matcher(markdown)
             if (!m.find()) return markdown
-            val sb = java.lang.StringBuilder()
-            var pos = 0
+            // not a StringBuilder: Matcher takes one only since Android 14
+            val sb = StringBuffer()
             m.reset()
             while (m.find()) {
                 // Keyed by content: every rebind re-registers the same key
@@ -414,7 +421,7 @@ class ChatAdapter(
                 m.appendReplacement(
                     sb,
                     java.util.regex.Matcher.quoteReplacement(
-                        m.group() + "\n*⧉ [⧉](vynkor-copy://" + idx + ")*",
+                        m.group() + "\n[⧉ $label](vynkor-copy://$idx)",
                     ),
                 )
             }
@@ -469,6 +476,8 @@ class ChatAdapter(
             override fun areItemsTheSame(oldItem: ChatMessage, newItem: ChatMessage) =
                 oldItem.id == newItem.id
 
+            // Attachment is a data class, so its list compares by value
+            @SuppressLint("DiffUtilEquals")
             override fun areContentsTheSame(oldItem: ChatMessage, newItem: ChatMessage) =
                 oldItem.role == newItem.role &&
                     oldItem.content == newItem.content &&

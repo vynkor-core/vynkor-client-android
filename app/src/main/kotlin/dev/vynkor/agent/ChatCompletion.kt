@@ -4,6 +4,7 @@ import android.content.Context
 import dev.vynkor.agent.agent.AiClient
 import dev.vynkor.agent.agent.AiContext
 import dev.vynkor.agent.agent.AiException
+import dev.vynkor.agent.agent.AiFailure
 import dev.vynkor.agent.agent.AiModel
 import dev.vynkor.agent.agent.AiReply
 import dev.vynkor.agent.agent.Attachment
@@ -14,6 +15,7 @@ import dev.vynkor.agent.agent.ChatRequests
 import dev.vynkor.agent.agent.ChatRequests.Reply
 import dev.vynkor.agent.agent.GoalOutcome
 import dev.vynkor.agent.agent.HostProfile
+import dev.vynkor.agent.agent.ModelImages
 import dev.vynkor.agent.agent.ProjectFilesStore
 import dev.vynkor.agent.agent.ProjectStore
 import dev.vynkor.agent.agent.ToolLoop
@@ -29,19 +31,38 @@ internal class ChatCompletion(
     fun ask(agent: Agent?, active: HostProfile, target: Chat): Reply = when {
         active.cloud -> askCloud(active, target)
         agent == null -> Reply.Error(context.getString(R.string.not_connected))
-        active.usesAgent -> askAgent(agent, active, target)
-        else -> askModel(agent, active, target)
+        active.usesAgent -> readable { askAgent(agent, active, target) }
+        else -> readable { askModel(agent, active, target) }
     }
+
+    /** Goes on with (or drops) the tool the agent asked about. */
+    fun resume(agent: Agent, confirm: Reply.Confirm, approve: Boolean): Reply = readable {
+        goalReply(agent, AiClient.goalResume(agent, confirm.goalId, approve, confirm.approvalStep))
+    }
+
+    /** The computer answers with raw provider errors; Vynkor AI has its own readable ones. */
+    private fun readable(call: () -> Reply): Reply = try {
+        call()
+    } catch (e: AiException) {
+        failure(e.message.orEmpty())
+    }
+
+    private fun failure(raw: String) = Reply.Error(context.getString(AiFailure.classify(raw).text), raw)
 
     private fun askCloud(active: HostProfile, target: Chat): Reply {
         val phone = PhoneTools.of(context)
         val loop = loop(active, target, phone, CloudChat::toolTurn)
-        val messages = listOf(CloudChat.system(phone, buildContextBlock(active.id, target))) + history(target)
+        val messages = listOf(CloudChat.system(phone, buildContextBlock(active.id, target))) + history(target, pictures = false)
         val reply = loop.answer(messages) { all, onDelta, onCancelable ->
             CloudChat.ask(context, all, phone.forCloud(), onDelta, onCancelable)
         }
-        return Reply.Text(reply.content, streamed = true)
+        return Reply.Text(whole(reply), streamed = true)
     }
+
+    /** Says so when the model ran into its length limit, or the end looks like a mistake. */
+    private fun whole(reply: AiReply): String =
+        if (reply.stopReason !in CUT) reply.content
+        else "${reply.content}\n\n*${context.getString(R.string.answer_cut)}*"
 
     private fun loop(active: HostProfile, target: Chat, phone: PhoneTools, encode: (AiReply) -> JSONObject) =
         ToolLoop(phone::run, encode) { ChatRequests.appendPartial(active.id, target.id, it) }
@@ -50,8 +71,17 @@ internal class ChatCompletion(
     // R-05: bounded history window. Only roles the API accepts — local
     // "error" bubbles used to be sent and made the provider reject the
     // whole request.
-    private fun history(target: Chat): List<JSONObject> = conversation(target).takeLast(HISTORY_WINDOW)
-        .map { CloudChat.message(it.role, it.content.ifBlank { ATTACHMENT_ONLY }) }
+    private fun history(target: Chat, pictures: Boolean): List<JSONObject> {
+        val turns = conversation(target).takeLast(HISTORY_WINDOW)
+        // the latest ones only: a request has to fit into one frame
+        val withPictures = if (pictures) turns.lastOrNull { m -> m.attachments.any { it.isImage } } else null
+        return turns.map { turn ->
+            val text = turn.content.ifBlank { ATTACHMENT_ONLY }
+            val content = if (turn === withPictures) ModelImages.content(context, target.id, text, turn.attachments) else null
+            if (content == null) CloudChat.message(turn.role, text)
+            else JSONObject().put("role", turn.role).put("content", content)
+        }
+    }
 
     /** Model route: ai.chat_completion over the bounded history, with the phone's own tools. */
     private fun askModel(agent: Agent, active: HostProfile, target: Chat): Reply {
@@ -68,16 +98,18 @@ internal class ChatCompletion(
     }
 
     private fun askModel(agent: Agent, active: HostProfile, target: Chat, loop: ToolLoop, phone: PhoneTools?): String {
-        val system = listOfNotNull(phone?.prompt(), buildContextBlock(active.id, target))
-        val messages = history(target).let {
-            if (system.isEmpty()) it else listOf(CloudChat.message("system", system.joinToString("\n\n"))) + it
+        val system = listOfNotNull(phone?.prompt() ?: PhoneTools.BRIEF, buildContextBlock(active.id, target))
+        val messages = history(target, pictures = true).let {
+            listOf(CloudChat.message("system", system.joinToString("\n\n"))) + it
         }
         val profile = active.copy(aiModel = active.hostModel(hostModels()))
         // CD-03: streamed — text shows up as it is generated, and Stop ends
         // the generation host-side instead of just hiding the reply
-        return loop.answer(messages) { all, onDelta, onCancelable ->
-            AiClient.chatStream(agent, profile, all, phone?.forHostModel(), onDelta, onCancelable)
-        }.content
+        return whole(
+            loop.answer(messages) { all, onDelta, onCancelable ->
+                AiClient.chatStream(agent, profile, all, phone?.forHostModel(), onDelta, onCancelable)
+            },
+        )
     }
 
     /** Agent route: the last user turn is the goal, the rest is context. */
@@ -92,23 +124,26 @@ internal class ChatCompletion(
             prior.ifBlank { null }?.let { "Conversation so far:\n$it" },
         ).joinToString("\n\n").ifBlank { null }
         val phone = PhoneTools.of(context)
-        return goalReply(AiClient.goalStart(agent, active, goal, background, target.title, phone.forAgent(), phone.note()))
+        return goalReply(agent, AiClient.goalStart(agent, active, goal, background, target.title, phone.forAgent(), phone.note()))
     }
 
-    fun goalReply(outcome: GoalOutcome): Reply = when (outcome) {
+    private fun goalReply(agent: Agent, outcome: GoalOutcome): Reply = when (outcome) {
         is GoalOutcome.Answer ->
             if (outcome.text.isBlank()) Reply.Error(context.getString(R.string.agent_goal_empty))
             else Reply.Text(outcome.text)
-        is GoalOutcome.NeedsConfirmation -> Reply.Confirm(outcome.goalId, outcome.tool, outcome.approvalStep)
+        is GoalOutcome.NeedsConfirmation -> Reply.Confirm(
+            outcome.goalId, outcome.tool, outcome.approvalStep,
+            AiClient.pendingParams(agent, outcome.goalId, outcome.tool),
+        )
         is GoalOutcome.Declined ->
-            Reply.Text(context.getString(R.string.agent_goal_declined, outcome.detail))
+            Reply.Text(outcome.detail.ifBlank { context.getString(R.string.agent_goal_declined) })
         is GoalOutcome.Failed ->
             if (outcome.status == "max_steps_reached" && outcome.detail.isBlank()) {
                 Reply.Error(context.getString(R.string.agent_goal_max_steps))
             } else if (outcome.status == "max_steps_reached") {
                 Reply.Text(outcome.detail)
             } else {
-                Reply.Error(context.getString(R.string.agent_goal_failed, outcome.detail.ifBlank { outcome.status }))
+                failure(outcome.detail.ifBlank { outcome.status })
             }
     }
 
@@ -144,6 +179,9 @@ internal class ChatCompletion(
     }
 
     private companion object {
+        /** Stop reasons of an answer that ran out of room. */
+        val CUT = setOf("max_tokens", "length")
+
         /** Stand-in text for a turn that carried only attachments. */
         const val ATTACHMENT_ONLY = "(see attached files)"
 

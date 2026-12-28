@@ -1,16 +1,15 @@
 package dev.vynkor.agent
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.textfield.TextInputEditText
 import dev.vynkor.agent.agent.AgentService
 import dev.vynkor.agent.agent.AppPrefs
 import dev.vynkor.agent.databinding.ActivityProfileBinding
 import dev.vynkor.agent.agent.DeviceIdentity
 import dev.vynkor.agent.agent.HostProfile
 import dev.vynkor.agent.agent.ProfileStore
+import dev.vynkor.agent.agent.RemovedHosts
 
 class ProfileActivity : AppCompatActivity() {
 
@@ -81,8 +80,9 @@ class ProfileActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             DeviceIdentity.setDeviceId(this, profile.deviceId)
-            ProfileStore.save(this, profile)
-            ProfileStore.setActive(this, profile.id)
+            val kept = if (saved == null) RemovedHosts.reclaim(this, profile) else profile
+            ProfileStore.save(this, kept)
+            ProfileStore.setActive(this, kept.id)
             AgentService.restartIfRunning(this)
             finish()
         }

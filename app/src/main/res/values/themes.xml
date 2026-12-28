@@ -4,6 +4,9 @@
          configuration via values/colors.xml and values-night/colors.xml. -->
     <style name="Base.Theme.Vynkor" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:statusBarColor">@color/surface</item>
+        <!-- the bars are see-through: the window behind them has to match the screens -->
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:windowBackground">@color/surface</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>

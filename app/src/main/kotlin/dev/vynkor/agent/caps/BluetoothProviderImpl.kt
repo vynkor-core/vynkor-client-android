@@ -1,5 +1,6 @@
 package dev.vynkor.agent.caps
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -16,6 +17,7 @@ import dev.vynkor.agent.PairedBluetoothDevice
  * a best-effort GATT union; per-profile (A2DP/HFP) connection state is not
  * publicly exposed per-device.
  */
+@SuppressLint("MissingPermission") // canRead() checks it on every call
 class BluetoothProviderImpl(context: Context) : BluetoothProvider {
     private val ctx = context.applicationContext
 

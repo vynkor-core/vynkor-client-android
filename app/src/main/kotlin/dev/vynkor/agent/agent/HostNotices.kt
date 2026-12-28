@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -104,7 +103,7 @@ object HostNotices {
             Notice("", context.resources.getQuantityString(R.plurals.host_notices_earlier, it, it))
         }
         val open = PendingIntent.getActivity(
-            context, 2, Intent(context, ChatActivity::class.java),
+            context, 2, ChatActivity.open(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         (listOfNotNull(earlier) + page.shown).forEachIndexed { i, notice ->

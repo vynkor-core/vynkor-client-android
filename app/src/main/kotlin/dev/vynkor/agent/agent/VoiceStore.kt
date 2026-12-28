@@ -12,6 +12,7 @@ object VoiceStore {
     private const val PREFS = "vynkor_voice"
     private const val KEY_STT = "stt_provider"
     private const val KEY_TTS = "tts_provider"
+    private const val KEY_PHONE_VOICE = "phone_voice"
     private const val KEY_ACCOUNT = "account_"
 
     /** Null = recognize on the phone. */
@@ -28,6 +29,14 @@ object VoiceStore {
 
     fun setTtsProvider(context: Context, provider: VoiceProvider?) {
         prefs(context).edit().putString(KEY_TTS, provider?.id).apply()
+    }
+
+    /** One of the voices that run on the phone; null = the voice of Android. A provider goes before both. */
+    internal fun phoneVoice(context: Context): PhoneVoice? =
+        PhoneVoice.byId(prefs(context).getString(KEY_PHONE_VOICE, null))?.takeIf { PhoneVoices.supported }
+
+    internal fun setPhoneVoice(context: Context, voice: PhoneVoice?) {
+        prefs(context).edit().putString(KEY_PHONE_VOICE, voice?.id).apply()
     }
 
     /** The chosen account, or null when the phone does the job (or the setup is incomplete). */

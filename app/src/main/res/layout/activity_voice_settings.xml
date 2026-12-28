@@ -69,6 +69,12 @@
                     layout="@layout/settings_divider" />
 
                 <include
+                    android:id="@+id/rowSttLang"
+                    layout="@layout/item_settings_row" />
+
+                <include layout="@layout/settings_divider" />
+
+                <include
                     android:id="@+id/rowSttModel"
                     layout="@layout/item_settings_row" />
             </LinearLayout>
@@ -101,6 +107,22 @@
 
                 <include
                     android:id="@+id/rowTtsSource"
+                    layout="@layout/item_settings_row" />
+
+                <include
+                    android:id="@+id/voiceDivider"
+                    layout="@layout/settings_divider" />
+
+                <include
+                    android:id="@+id/rowVoice"
+                    layout="@layout/item_settings_row" />
+
+                <include
+                    android:id="@+id/voiceModelDivider"
+                    layout="@layout/settings_divider" />
+
+                <include
+                    android:id="@+id/rowVoiceModel"
                     layout="@layout/item_settings_row" />
 
                 <include

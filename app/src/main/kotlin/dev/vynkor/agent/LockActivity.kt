@@ -1,12 +1,8 @@
 package dev.vynkor.agent
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
 import com.google.android.material.snackbar.Snackbar
 import dev.vynkor.agent.AppLock
 import dev.vynkor.agent.agent.AppPrefs
@@ -15,7 +11,7 @@ import dev.vynkor.agent.databinding.ActivityLockBinding
 
 /**
  * Full-screen lock: shown by the gate whenever the app is locked. Offers the
- * custom PIN (when set) and/or device fingerprint. Back = move to background,
+ * PIN and/or the fingerprint. Back = move to background,
  * not exit; five wrong PINs close the app.
  */
 class LockActivity : AppCompatActivity() {
@@ -39,15 +35,21 @@ class LockActivity : AppCompatActivity() {
             finish()
             return
         }
-        val canFingerprint = BiometricManager.from(this).canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_WEAK
-        ) == BiometricManager.BIOMETRIC_SUCCESS
+        val canFingerprint = canUseFingerprint()
 
         binding.pinLayout.visibility =
             if (settings.hasPin) android.view.View.VISIBLE else android.view.View.GONE
         binding.unlockButton.visibility = binding.pinLayout.visibility
         binding.fingerprintButton.visibility =
             if (canFingerprint) android.view.View.VISIBLE else android.view.View.GONE
+
+        binding.lockPrompt.setText(
+            when {
+                !canFingerprint -> R.string.pin_unlock_prompt
+                !settings.hasPin -> R.string.finger_prompt
+                else -> R.string.locked_subtitle
+            },
+        )
 
         binding.unlockButton.setOnClickListener { verifyPin() }
         binding.pinInput.setOnEditorActionListener { _, _, _ ->
@@ -97,25 +99,7 @@ class LockActivity : AppCompatActivity() {
         }
     }
 
-    private fun launchFingerprint() {
-        val prompt = BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    onSuccess()
-                }
-                // Negative/cancel just returns to the lock screen; nothing to do.
-            },
-        )
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.biometric_unlock_title))
-            .setSubtitle(getString(R.string.locked_subtitle))
-            .setNegativeButtonText(getString(R.string.cancel))
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
-            .build()
-        prompt.authenticate(info)
-    }
+    private fun launchFingerprint() = askFingerprint(R.string.biometric_unlock_title) { onSuccess() }
 
     private fun onSuccess() {
         SecurityStore.registerSuccess(this)

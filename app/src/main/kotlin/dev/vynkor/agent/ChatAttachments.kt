@@ -44,6 +44,7 @@ internal class ChatAttachments(
     private val binding: () -> ActivityChatBinding,
     private val chatId: () -> String,
     private val onChanged: () -> Unit,
+    private val onAdded: (Attachment) -> Unit = {},
 ) {
 
     private val pending = mutableListOf<Attachment>()
@@ -166,6 +167,7 @@ internal class ChatAttachments(
             }
             pending.add(attachment)
             renderChips()
+            onAdded(attachment)
         }
     }
 

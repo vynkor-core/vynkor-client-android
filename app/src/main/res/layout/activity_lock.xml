@@ -23,11 +23,12 @@
         android:text="@string/biometric_unlock_title" />
 
     <TextView
+        android:id="@+id/lockPrompt"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:gravity="center"
-        android:text="@string/locked_subtitle"
+        android:text="@string/pin_unlock_prompt"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -37,7 +38,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:hint="@string/pin_new_hint"
+        android:hint="@string/pin_unlock_hint"
         app:endIconMode="password_toggle">
 
         <com.google.android.material.textfield.TextInputEditText

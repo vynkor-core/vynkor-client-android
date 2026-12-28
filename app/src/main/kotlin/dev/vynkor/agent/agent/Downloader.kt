@@ -62,6 +62,30 @@ internal object Downloader {
         if (!part.renameTo(target)) throw IOException("cannot move the finished file")
     }
 
+    /** A small text file; throws [IOException], also when it is longer than [limit] bytes. */
+    fun text(url: String, limit: Int): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("User-Agent", "VynkorOrb")
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${conn.responseCode}")
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            conn.inputStream.use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    if (out.size() > limit) throw IOException("answer too long")
+                }
+            }
+            return out.toString("UTF-8")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private suspend fun append(file: RemoteFile, part: File, onProgress: (Long) -> Unit) {
         val conn = URL(file.url).openConnection() as HttpURLConnection
         try {

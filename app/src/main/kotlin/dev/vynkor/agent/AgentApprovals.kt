@@ -6,6 +6,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.AgentHolder
 import dev.vynkor.agent.agent.AiClient
+import dev.vynkor.agent.agent.ChatAlerts
 import dev.vynkor.agent.agent.ChatRequests
 import dev.vynkor.agent.agent.ChatRequests.Reply
 import kotlinx.coroutines.Dispatchers
@@ -38,13 +39,12 @@ internal class AgentApprovals(
             // instead of the goal stalling host-side forever.
             val agent = AgentHolder.agent ?: run { activity.snack(activity.getString(R.string.not_connected)); return }
             val taken = ChatRequests.takeConfirm(pending.confirm.goalId, pending.confirm.approvalStep) ?: return
-            run(taken.profileId, taken.chatId) {
-                completion.goalReply(AiClient.goalResume(agent, taken.confirm.goalId, approve, taken.confirm.approvalStep))
-            }
+            ChatAlerts.seen(activity, taken.chatId)
+            run(taken.profileId, taken.chatId) { completion.resume(agent, taken.confirm, approve) }
         }
         confirmDialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.agent_confirm_title)
-            .setMessage(activity.getString(R.string.agent_confirm_message, pending.confirm.tool))
+            .setTitle(ApprovalText.title(activity, pending.confirm.tool))
+            .setMessage(ApprovalText.body(activity, pending.confirm.tool, pending.confirm.params))
             .setCancelable(false)
             .setPositiveButton(R.string.agent_confirm_allow) { _, _ -> resume(true) }
             .setNegativeButton(R.string.agent_confirm_deny) { _, _ -> resume(false) }

@@ -79,7 +79,9 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: vynkor-client-android/rust
+          workspaces: |
+            vynkor-client-android/rust
+            vynkor-client-android/speech
           key: android
 
       # the gradle build shells out to both (cargoNdkBuild, uniffiBindgen);
@@ -89,15 +91,11 @@ jobs:
           cargo install --locked cargo-ndk
           cargo install --locked uniffi --version 0.32.0 --features cli --bin uniffi-bindgen
 
-      # only the AAR is needed to compile; the STT model is a runtime asset
-      - name: Fetch sherpa-onnx AAR
-        working-directory: vynkor-client-android
-        run: |
-          mkdir -p app/libs
-          curl -fL --retry 3 -o app/libs/sherpa-onnx-1.13.5.aar \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.5/sherpa-onnx-1.13.5.aar
-
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch the voice engine
+        working-directory: vynkor-client-android
+        run: scripts/fetch-voice-engine.sh
 
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
@@ -123,12 +121,19 @@ jobs:
             sleep "$delay"
           done
 
+      # catches calls that crash on older Android, among others
+      - name: Lint
+        working-directory: vynkor-client-android
+        run: ./gradlew --no-daemon :app:lintDebug
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-reports
-          path: vynkor-client-android/app/build/reports/tests/
+          name: reports
+          path: |
+            vynkor-client-android/app/build/reports/tests/
+            vynkor-client-android/app/build/reports/lint-results-debug.html
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
