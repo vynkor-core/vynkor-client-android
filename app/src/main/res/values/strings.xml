@@ -728,4 +728,29 @@
     <string name="finger_prompt">Touch the fingerprint sensor</string>
     <string name="speech_lang_row">Dictation language</string>
     <string name="speech_lang_ready_fmt">%1$s · on the phone</string>
+
+    <!-- Voices that run on the phone -->
+    <string name="voice_android">Android voice</string>
+    <string name="voice_vynkor">Vynkor voices on this phone</string>
+    <string name="voice_vynkor_hint">Works offline, the text never leaves the phone. The voice is AI-generated. Languages it does not know are read by Android.</string>
+    <string name="voice_row">Voice</string>
+    <string name="voice_model_row">Voice file</string>
+    <string name="voice_model_missing_fmt">Not downloaded, Android reads · %1$s</string>
+    <string name="voice_anna">Anna</string>
+    <string name="voice_maria">Maria</string>
+    <string name="voice_mark">Mark</string>
+    <string name="voice_leo">Leo</string>
+    <string name="voice_dmitri">Dmitri</string>
+    <string name="voice_female">female, 31 languages</string>
+    <string name="voice_male">male, 31 languages</string>
+    <string name="voice_male_russian">male, Russian only</string>
+    <string name="voice_download_title">Download the voice?</string>
+    <string name="voice_download_body">%1$s: %2$s, once. Works offline, and the text never leaves the phone.</string>
+    <string name="voice_terms">Terms of use</string>
+    <string name="voice_downloading">Downloading the voice</string>
+    <string name="voice_download_failed">Could not download the voice</string>
+    <string name="voice_delete_title">Delete the voice?</string>
+    <string name="voice_delete_body">%1$s. Frees %2$s. Replies will be read by Android.</string>
+    <string name="voice_hello">Hi, I am %1$s. I will read the answers to you.</string>
+    <string name="voice_hello_russian" translatable="false">Привет, я Дмитрий. Буду читать вам ответы.</string>
 </resources>

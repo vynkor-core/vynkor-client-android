@@ -10,6 +10,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.vynkor.agent.agent.AppPrefs
+import dev.vynkor.agent.agent.PhoneSpeaker
+import dev.vynkor.agent.agent.PhoneVoice
+import dev.vynkor.agent.agent.PhoneVoices
 import dev.vynkor.agent.agent.SpeechModel
 import dev.vynkor.agent.agent.VoiceAccount
 import dev.vynkor.agent.agent.VoiceProvider
@@ -46,6 +49,11 @@ class VoiceSettingsActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { SpeechModel.state.collect { showSpeechModel(it) } }
         }
+        binding.rowVoice.bind(R.drawable.ic_mic, R.string.voice_row) { pickVoice() }
+        binding.rowVoiceModel.bind(R.drawable.ic_file, R.string.voice_model_row) { onVoiceModel() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { PhoneVoices.state.collect { showVoice() } }
+        }
         binding.rowTtsSetup.bind(R.drawable.ic_tune, R.string.voice_setup_tts) {
             VoiceStore.ttsProvider(this)?.let { edit(it, VoiceRole.SPEAK) }
         }
@@ -63,6 +71,86 @@ class VoiceSettingsActivity : AppCompatActivity() {
         applyBiometricGate()
     }
 
+    override fun onStop() {
+        super.onStop()
+        sample?.stop()
+    }
+
+    private var sample: PhoneSpeaker? = null
+
+    /** The voice on the phone in use now: null when Android or a provider reads. */
+    private fun voice(): PhoneVoice? = if (VoiceStore.ttsProvider(this) == null) VoiceStore.phoneVoice(this) else null
+
+    private fun showVoice() {
+        val voice = voice()
+        for (view in listOf(binding.voiceDivider.root, binding.rowVoice.root, binding.voiceModelDivider.root, binding.rowVoiceModel.root)) {
+            view.isVisible = voice != null
+        }
+        if (voice == null) return
+        binding.rowVoice.subtitle(voiceLabel(voice))
+        val total = Formatter.formatShortFileSize(this, PhoneVoices.pack(this, voice).file.size)
+        val state = PhoneVoices.state.value
+        binding.rowVoiceModel.subtitle(
+            when {
+                PhoneVoices.downloading(voice) && state is SpeechModel.State.Downloading ->
+                    getString(R.string.download_progress_fmt, Formatter.formatShortFileSize(this, state.done), total)
+                PhoneVoices.installed(this, voice) -> getString(R.string.speech_model_ready_fmt, total)
+                else -> getString(R.string.voice_model_missing_fmt, total)
+            },
+        )
+    }
+
+    private fun voiceLabel(voice: PhoneVoice) = "${getString(voice.title)} · ${getString(voice.about)}"
+
+    private fun pickVoice() {
+        val voices = PhoneVoice.entries
+        val labels = voices.map {
+            if (PhoneVoices.installed(this, it)) getString(R.string.speech_lang_ready_fmt, voiceLabel(it)) else voiceLabel(it)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.voice_row)
+            .setSingleChoiceItems(labels.toTypedArray(), voices.indexOf(voice())) { dialog, which ->
+                dialog.dismiss()
+                VoiceStore.setPhoneVoice(this, voices[which])
+                select(VoiceRole.SPEAK, null)
+                tryVoice(voices[which])
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Downloads the voice if needed and lets it introduce itself. */
+    private fun tryVoice(voice: PhoneVoice) {
+        lifecycleScope.launch {
+            val ready = ensureVoice(voice)
+            showVoice()
+            if (!ready || voice() != voice || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            val text = getString(if (voice == PhoneVoice.DMITRI) R.string.voice_hello_russian else R.string.voice_hello, getString(voice.title))
+            val lang = voice.langOf(text, resources.configuration.locales[0].language) ?: return@launch
+            sample?.stop()
+            sample = PhoneSpeaker(this@VoiceSettingsActivity, lifecycleScope, voice, onDone = {}).also { it.speak(text, lang) }
+        }
+    }
+
+    private fun onVoiceModel() {
+        val voice = voice() ?: return
+        if (!PhoneVoices.installed(this, voice)) return tryVoice(voice)
+        val shared = PhoneVoice.entries.filter { it.pack == voice.pack }.joinToString { getString(it.title) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.voice_delete_title)
+            .setMessage(getString(
+                R.string.voice_delete_body, shared,
+                Formatter.formatShortFileSize(this, PhoneVoices.pack(this, voice).unpacked),
+            ))
+            .setPositiveButton(R.string.speech_model_delete) { _, _ ->
+                sample?.stop()
+                PhoneVoices.delete(this, voice)
+                showVoice()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun selected(role: VoiceRole): VoiceProvider? =
         if (role == VoiceRole.RECOGNIZE) VoiceStore.sttProvider(this) else VoiceStore.ttsProvider(this)
 
@@ -76,13 +164,18 @@ class VoiceSettingsActivity : AppCompatActivity() {
         val stt = VoiceStore.sttProvider(this)
         val tts = VoiceStore.ttsProvider(this)
         binding.rowSttSource.subtitle(stt?.let { voiceProviderName(it) } ?: getString(R.string.voice_on_phone))
-        binding.rowTtsSource.subtitle(tts?.let { voiceProviderName(it) } ?: getString(R.string.voice_on_phone))
+        val voice = voice()
+        binding.rowTtsSource.subtitle(
+            tts?.let { voiceProviderName(it) } ?: getString(if (voice != null) R.string.voice_vynkor else R.string.voice_android),
+        )
+        showVoice()
         showSetup(stt, VoiceRole.RECOGNIZE)
         showSetup(tts, VoiceRole.SPEAK)
         binding.sttHint.text =
             if (stt == null) getString(R.string.voice_stt_phone_hint)
             else getString(R.string.voice_stt_provider_hint, voiceProviderName(stt))
         binding.ttsHint.text = when {
+            voice != null -> getString(R.string.voice_vynkor_hint)
             tts == null -> getString(R.string.voice_tts_phone_hint)
             !tts.speaksRussian -> getString(R.string.voice_tts_no_russian_hint, voiceProviderName(tts))
             else -> getString(R.string.voice_tts_provider_hint, voiceProviderName(tts))
@@ -160,19 +253,25 @@ class VoiceSettingsActivity : AppCompatActivity() {
 
     private fun pickSource(role: VoiceRole) {
         val providers = VoiceProvider.entries.filter { if (role == VoiceRole.RECOGNIZE) it.recognizes else it.speaks }
-        val labels = listOf(getString(R.string.voice_on_phone)) + providers.map {
+        // our own voices stand between Android's and the providers
+        val own = if (role == VoiceRole.SPEAK && PhoneVoices.supported) listOf(getString(R.string.voice_vynkor)) else emptyList()
+        val phone = listOf(getString(if (role == VoiceRole.SPEAK) R.string.voice_android else R.string.voice_on_phone)) + own
+        val labels = phone + providers.map {
             when {
                 it == VoiceProvider.CUSTOM -> getString(R.string.voice_custom_long)
                 role == VoiceRole.SPEAK && !it.speaksRussian -> getString(R.string.voice_no_russian_fmt, it.title)
                 else -> it.title
             }
         }
-        val current = selected(role)?.let { providers.indexOf(it) + 1 } ?: 0
+        val current = selected(role)?.let { providers.indexOf(it) + phone.size }
+            ?: if (role == VoiceRole.SPEAK && voice() != null) 1 else 0
         MaterialAlertDialogBuilder(this)
             .setTitle(if (role == VoiceRole.RECOGNIZE) R.string.voice_source_stt else R.string.voice_source_tts)
             .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
                 dialog.dismiss()
-                val provider = providers.getOrNull(which - 1)
+                if (own.isNotEmpty() && which == 1) return@setSingleChoiceItems pickVoice()
+                val provider = providers.getOrNull(which - phone.size)
+                if (role == VoiceRole.SPEAK && provider == null) VoiceStore.setPhoneVoice(this, null)
                 // chosen only once it can work: a provider without a key would fail on first use
                 if (provider == null || VoiceStore.account(this, provider).isReady(role)) select(role, provider)
                 else edit(provider, role)

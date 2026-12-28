@@ -93,6 +93,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch the voice engine
+        working-directory: vynkor-client-android
+        run: scripts/fetch-voice-engine.sh
+
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
         env:

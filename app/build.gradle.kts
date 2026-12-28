@@ -94,6 +94,16 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // compressed: half the download, and the app updates itself from our server
+            useLegacyPackaging = true
+            // the voices are too slow on 32-bit phones (PhoneVoices.supported), and only the JNI library is used
+            excludes += listOf("lib/armeabi-v7a/libonnxruntime.so", "lib/armeabi-v7a/libsherpa-onnx-*.so")
+            excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
+    }
+
     sourceSets {
         getByName("main") {
             // generated Kotlin bindings + jniLibs land here
@@ -140,6 +150,8 @@ androidComponents {
 }
 
 dependencies {
+    // Voices that run on the phone (PhoneSpeaker.kt); scripts/fetch-voice-engine.sh downloads it.
+    implementation(files("libs/sherpa-onnx-1.13.5.aar"))
     // UniFFI-generated Kotlin bindings use JNA to reach the Rust cdylib.
     // Use the AAR, not the JAR: the JAR's native libjnidispatch.so never
     // lands in the APK (libjnidispatch is packaged per-ABI in the AAR).

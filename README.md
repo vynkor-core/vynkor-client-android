@@ -54,6 +54,9 @@ Prereqs: Rust + Android targets, NDK, cargo-ndk, Android SDK (see
 # Rust core: host-side unit tests
 cd rust && cargo test && cargo clippy --all-targets -- -D warnings
 
+# once: the library that runs the voices, too big for git
+scripts/fetch-voice-engine.sh
+
 # Android APK (builds the .so via cargo-ndk + generates UniFFI bindings)
 export ANDROID_HOME=$HOME/Android/Sdk   # unset ANDROID_SDK_ROOT if it differs
 ./gradlew :app:assembleDebug
@@ -162,6 +165,11 @@ Dictation and reading aloud work on the phone by default: an offline speech
 model ([tinyasr](speech/README.md), more than 70 languages, one at a time) and
 Android's own voice. **Settings → Voice** picks the language and can hand either
 job to a provider with your own key:
+
+Settings, Voice offers five voices that run on the phone as well: four of
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (31 languages, one
+download of 124 MB) and a Russian one of [Piper](https://huggingface.co/rhasspy/piper-voices)
+(64 MB). They need a 64-bit phone; what they cannot read, Android's voice reads.
 
 | provider | recognition | reading aloud |
 |---|---|---|
@@ -310,5 +318,7 @@ Our code is licensed under either of [Apache-2.0](LICENSE-APACHE) or
 recognition library, [GPL-3.0-or-later](speech/LICENSE), and it is part of every
 APK: **a built app is distributed under GPL-3.0**, and its sources are this
 repository at the release's tag. The downloaded speech models are GPL-3.0 as
-well. The bundled fonts, Onest and Unbounded, are under the
+well. The voices run on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+(Apache-2.0, with eSpeak NG, GPL-3.0, inside); their own terms are in
+[voice_licenses.txt](scripts/voice_licenses.txt), and Supertonic's restrict some uses. The bundled fonts, Onest and Unbounded, are under the
 [SIL Open Font License](licenses).

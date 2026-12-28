@@ -731,4 +731,28 @@
     <string name="finger_prompt">Приложите палец</string>
     <string name="speech_lang_row">Язык диктовки</string>
     <string name="speech_lang_ready_fmt">%1$s · на телефоне</string>
+
+    <!-- Voices that run on the phone -->
+    <string name="voice_android">Голос Android</string>
+    <string name="voice_vynkor">Голоса Vynkor на этом телефоне</string>
+    <string name="voice_vynkor_hint">Работает без интернета, текст не покидает телефон. Голос создан нейросетью. Языки, которых он не знает, читает Android.</string>
+    <string name="voice_row">Голос</string>
+    <string name="voice_model_row">Файл голоса</string>
+    <string name="voice_model_missing_fmt">Не скачан, читает Android · %1$s</string>
+    <string name="voice_anna">Анна</string>
+    <string name="voice_maria">Мария</string>
+    <string name="voice_mark">Марк</string>
+    <string name="voice_leo">Лев</string>
+    <string name="voice_dmitri">Дмитрий</string>
+    <string name="voice_female">женский, 31 язык</string>
+    <string name="voice_male">мужской, 31 язык</string>
+    <string name="voice_male_russian">мужской, только русский</string>
+    <string name="voice_download_title">Скачать голос?</string>
+    <string name="voice_download_body">%1$s: %2$s, один раз. Работает без интернета, и текст не покидает телефон.</string>
+    <string name="voice_terms">Условия</string>
+    <string name="voice_downloading">Скачивается голос</string>
+    <string name="voice_download_failed">Не удалось скачать голос</string>
+    <string name="voice_delete_title">Удалить голос?</string>
+    <string name="voice_delete_body">%1$s. Освободится %2$s. Ответы будет читать Android.</string>
+    <string name="voice_hello">Привет, меня зовут %1$s. Я буду читать вам ответы.</string>
 </resources>

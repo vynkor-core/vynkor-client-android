@@ -36,3 +36,6 @@
 # Implementations registered over the FFI boundary are called from native.
 -keep class dev.vynkor.agent.caps.** { *; }
 -keep class dev.vynkor.agent.notifications.** { *; }
+
+# sherpa-onnx: native code reads fields and calls methods by name
+-keep class com.k2fsa.sherpa.onnx.** { *; }

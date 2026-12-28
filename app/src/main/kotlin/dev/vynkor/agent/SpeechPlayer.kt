@@ -2,12 +2,14 @@ package dev.vynkor.agent
 
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import dev.vynkor.agent.agent.PhoneSpeaker
+import dev.vynkor.agent.agent.PhoneVoices
 import dev.vynkor.agent.agent.ProviderSpeaker
 import dev.vynkor.agent.agent.Speakable
 import dev.vynkor.agent.agent.TtsEngine
 import dev.vynkor.agent.agent.VoiceStore
 
-/** Reads text aloud with the voice chosen in Settings: a provider's or the phone's own. */
+/** Reads text aloud with the voice chosen in Settings: a provider's, one of ours on the phone, or Android's. */
 internal class SpeechPlayer(
     private val activity: AppCompatActivity,
     /** Read to the end. */
@@ -17,6 +19,7 @@ internal class SpeechPlayer(
 ) {
     private var tts: TtsEngine? = null
     private var provider: ProviderSpeaker? = null
+    private var phone: PhoneSpeaker? = null
     private var speaking = false
 
     @Volatile
@@ -68,6 +71,14 @@ internal class SpeechPlayer(
             ).also { it.speak(text) }
             return true
         }
+        val voice = VoiceStore.phoneVoice(activity)?.takeIf { PhoneVoices.installed(activity, it) }
+        // a language it does not know is left to Android
+        val lang = voice?.langOf(text, activity.resources.configuration.locales[0].language)
+        if (voice != null && lang != null) {
+            speaking = true
+            phone = PhoneSpeaker(activity, activity.lifecycleScope, voice, onDone = { finish() }).also { it.speak(text, lang) }
+            return true
+        }
         val engine = ttsEngine()
         if (engine == null || !engine.isUsable()) {
             activity.snack(R.string.tts_unavailable)
@@ -81,6 +92,7 @@ internal class SpeechPlayer(
     private fun finish() {
         speaking = false
         provider = null
+        phone = null
         onFinished()
     }
 
@@ -95,6 +107,8 @@ internal class SpeechPlayer(
         speaking = false
         provider?.stop()
         provider = null
+        phone?.stop()
+        phone = null
         tts?.stop()
     }
 

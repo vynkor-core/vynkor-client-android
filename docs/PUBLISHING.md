@@ -58,6 +58,21 @@ app checks both.
 A new engine that needs other files: raise `ENGINE` in `SpeechCatalog.kt` and in
 `scripts/speech_catalog.py`. It gets its own list, and installed apps keep theirs.
 
+## Voices for reading aloud
+
+```
+android/tts/
+  <pack>-<hash>/voice.zip      supertonic-3: four voices, piper-dmitri: one
+  LICENSES.txt                 the app links to it as "Terms of use"
+```
+
+1. `scripts/publish-tts-voices.sh fetch` downloads the model files to `models/tts/files`.
+2. `scripts/publish-tts-voices.sh catalog` packs them and writes `app/src/main/assets/voices.json`;
+   commit it. The app knows the voices only from there, there is no list on the server.
+3. `scripts/publish-tts-voices.sh publish` uploads the packs. Do it before the release that needs them.
+
+Which voices exist and what they are called: `PhoneVoice` in `PhoneVoices.kt`.
+
 ## App releases
 
 Publish the models first, then the app that needs them. Build the signed APKs
