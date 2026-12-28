@@ -32,9 +32,9 @@ class HomeScreenTest {
         assertEquals(Verdict.GOING, meter.feed(0.001f, 800))
         assertEquals(Verdict.GOING, meter.feed(0.2f, 1200))
         assertTrue(meter.level > 0.5f)
-        assertEquals(Verdict.GOING, meter.feed(0.001f, 800))
+        assertEquals(Verdict.GOING, meter.feed(0.001f, 1200))
         assertEquals(Verdict.GOING, meter.feed(0.2f, 600))
-        assertEquals(Verdict.FINISHED, meter.feed(0.001f, 3000))
+        assertEquals(Verdict.FINISHED, meter.feed(0.001f, 1600))
     }
 
     @Test

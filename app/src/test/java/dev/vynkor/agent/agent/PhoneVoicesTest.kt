@@ -64,12 +64,15 @@ class PhoneVoicesTest {
     fun `the first piece is short and nothing is lost`() {
         val text = "План на сегодня\n10:00 созвон\n14:30 стоматолог.\n***\n" + "Очень длинное предложение про погоду. ".repeat(20)
         val pieces = PhoneSpeaker.pieces(text)
-        assertTrue(pieces[0].length <= 70 && pieces[1].length <= 120)
-        assertTrue(pieces.first(), pieces.first().startsWith("План на сегодня. 10:00 созвон. 14:30 стоматолог."))
+        assertEquals(listOf("План на сегодня.", "10:00 созвон. 14:30 стоматолог."), pieces.take(2))
+        assertTrue(pieces[2].length <= 100)
         assertTrue(pieces.all { it.length <= 200 && it.any(Char::isLetterOrDigit) })
         assertEquals(20, Regex("погоду").findAll(pieces.joinToString(" ")).count())
         assertEquals(emptyList<String>(), PhoneSpeaker.pieces("—\n"))
         assertEquals(listOf("Готово."), PhoneSpeaker.pieces("Готово"))
+        assertEquals("Сегодня после обеда,", PhoneSpeaker.pieces("Сегодня после обеда, как и вчера, будет дождь, а вечером прояснится.").first())
+        // later parts of the same answer grow the same way
+        assertTrue(PhoneSpeaker.pieces("Очень длинное предложение про погоду. ".repeat(9), made = 1).first().length <= 60)
     }
 
     @Test
