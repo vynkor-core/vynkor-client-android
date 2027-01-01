@@ -91,7 +91,7 @@ jobs:
           cargo install --locked cargo-ndk
           cargo install --locked uniffi --version 0.32.0 --features cli --bin uniffi-bindgen
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
