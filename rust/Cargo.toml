@@ -12,7 +12,7 @@ crate-type = ["cdylib", "lib"]
 [dependencies]
 # UniFFI bindings generator: proc-macro exports (`#[uniffi::export]`) +
 # `setup_scaffolding!()`. Kotlin bindings generated at build time.
-uniffi = { version = "0.32", features = ["cli"] }
+uniffi = { version = "0.33", features = ["cli"] }
 # Wire protocol 1.10. Framing, MAC and protobuf types come from vynkor-wire.
 vynkor-wire = "0.0.8"
 # Match the prost Message trait used by vynkor-wire's generated messages.
