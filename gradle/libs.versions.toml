@@ -4,7 +4,7 @@
 # UniFFI bridge).
 
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 kotlin = "2.4.20"
 jna = "5.19.1"
 markwon = "4.6.2"
