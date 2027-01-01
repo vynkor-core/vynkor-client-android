@@ -15,7 +15,7 @@ jobs:
     name: Rust core
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: vynkor-client-android
 
@@ -51,7 +51,7 @@ jobs:
     env:
       NDK_VERSION: 30.0.15729638
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: vynkor-client-android
 
