@@ -124,7 +124,7 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
@@ -132,7 +132,7 @@ jobs:
             vynkor-client-android/app/build/reports/lint-results-debug.html
 
       - name: Upload debug APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-apks
           path: vynkor-client-android/app/build/outputs/apk/debug/*.apk
