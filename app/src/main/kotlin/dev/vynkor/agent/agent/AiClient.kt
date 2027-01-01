@@ -36,11 +36,11 @@ data class AiAgent(
 
 /** Terminal state of one host `agent` goal. */
 sealed interface GoalOutcome {
-    data class Answer(val text: String) : GoalOutcome
+    data class Answer(val text: String, val tools: List<UsedTool> = emptyList()) : GoalOutcome
     /** The model picked a tool marked requires_confirmation; host waits for goal_resume. */
     data class NeedsConfirmation(val goalId: String, val tool: String, val approvalStep: Int? = null) : GoalOutcome
     data class Declined(val detail: String) : GoalOutcome
-    data class Failed(val status: String, val detail: String) : GoalOutcome
+    data class Failed(val status: String, val detail: String, val tools: List<UsedTool> = emptyList()) : GoalOutcome
 }
 
 /**
@@ -66,6 +66,7 @@ object AiClient {
     /** Longest question the agent gets whole: what does not fit into the goal goes into the context. */
     private const val GOAL_FULL_MAX = 7900
     private const val TITLE_MAX = 200
+    private const val TOOL_MAX = 80
     private const val NOTE_MAX = 1000
 
     /** The model's own turn with its tool calls, as `ai` wants it back. */
@@ -264,14 +265,26 @@ object AiClient {
         return ApprovalPage(entries, partial)
     }
 
+    /** What the goal called, also before it stopped to ask. */
+    private fun usedTools(goal: JSONObject): List<UsedTool> {
+        val steps = goal.optJSONArray("steps") ?: return emptyList()
+        return (0 until steps.length()).mapNotNull { i ->
+            val step = steps.optJSONObject(i)
+            val kind = step?.optString("kind")
+            if (kind != "tool_ok" && kind != "tool_error") return@mapNotNull null
+            step.optJSONObject("detail")?.optString("tool")?.takeIf { it.isNotBlank() }
+                ?.let { UsedTool(it.take(TOOL_MAX), kind == "tool_ok") }
+        }
+    }
+
     internal fun parseGoal(o: JSONObject): GoalOutcome {
         val id = o.optString("id")
         val answer = o.optString("final_answer")
         return when (val status = o.optString("status")) {
-            "completed" -> GoalOutcome.Answer(answer)
+            "completed" -> GoalOutcome.Answer(answer, usedTools(o))
             "needs_confirmation" -> GoalOutcome.NeedsConfirmation(id, o.optString("pending_tool"), o.optInt("approval_step").takeIf { it > 0 })
             "declined" -> GoalOutcome.Declined(answer)
-            "max_steps_reached" -> GoalOutcome.Failed(status, answer)
+            "max_steps_reached" -> GoalOutcome.Failed(status, answer, usedTools(o))
             else -> GoalOutcome.Failed(status, o.optString("error").ifBlank { answer })
         }
     }

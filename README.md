@@ -156,6 +156,9 @@ sound, brightness and the rest, limited to what you allowed under
 named, so it can say where to allow it. An SMS or a call still waits for your
 tap on the phone. The agent needs the `agent` plugin 0.1.10 or newer for this.
 
+Under an answer are the plugins it came from (`PluginsUsed`); a tap shows what
+each one did. Only the names of the calls are kept, not their arguments.
+
 ## Voice
 
 Dictation and reading aloud work on the phone by default: an offline speech

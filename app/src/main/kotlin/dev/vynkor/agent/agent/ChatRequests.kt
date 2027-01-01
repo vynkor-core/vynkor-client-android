@@ -28,8 +28,15 @@ object ChatRequests {
 
     /** What one host round-trip produced. */
     sealed interface Reply {
-        /** [streamed]: already shown live via [partial] — no typewriter. */
-        data class Text(val content: String, val streamed: Boolean = false) : Reply
+        /**
+         * [streamed]: already shown live via [partial] — no typewriter.
+         * [tools]: what was called for the answer.
+         */
+        data class Text(
+            val content: String,
+            val streamed: Boolean = false,
+            val tools: List<UsedTool> = emptyList(),
+        ) : Reply
         /** [params]: the tool's arguments as JSON; null when the host did not tell them. */
         data class Confirm(
             val goalId: String,
@@ -170,7 +177,7 @@ object ChatRequests {
     /** No screen shows the chat: the reply goes straight into it. */
     private fun keep(app: Context, profileId: String, chatId: String, reply: Reply) {
         val message = when (reply) {
-            is Reply.Text -> ChatMessage("assistant", reply.content)
+            is Reply.Text -> ChatMessage("assistant", reply.content, tools = reply.tools)
             is Reply.Error -> ChatMessage("error", reply.message, details = reply.details)
             is Reply.Confirm -> return // parked in pendingConfirm
         }

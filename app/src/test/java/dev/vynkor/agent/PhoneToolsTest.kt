@@ -5,6 +5,7 @@ import dev.vynkor.agent.agent.AiClient
 import dev.vynkor.agent.agent.AiReply
 import dev.vynkor.agent.agent.ToolCall
 import dev.vynkor.agent.agent.ToolLoop
+import dev.vynkor.agent.agent.UsedTool
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +95,7 @@ class PhoneToolsTest {
         assertEquals("On it.\n\nThe light is on.", reply.content)
         assertEquals(reply.content, seen.toString())
         assertEquals(listOf("""flashlight {"action":"on"}"""), ran)
+        assertEquals(listOf(UsedTool("flashlight")), loop.tools)
         assertEquals(listOf("user", "assistant", "tool"), asked[1].map { it.getString("role") })
         assertEquals("c1", asked[1][2].getString("tool_call_id"))
         assertEquals("""{"on":true}""", asked[1][2].getString("content"))

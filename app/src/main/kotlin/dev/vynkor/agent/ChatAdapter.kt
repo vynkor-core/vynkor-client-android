@@ -59,6 +59,9 @@ class ChatAdapter(
 
     private var speaking: ChatMessage? = null
 
+    /** Answers whose plugins are shown with what they did. */
+    private val opened = mutableSetOf<String>()
+
     /** Whether new words fade in at all. */
     var fades: () -> Boolean = { true }
 
@@ -208,6 +211,7 @@ class ChatAdapter(
             shownId = message.id
             val lp = binding.bubble.layoutParams as FrameLayout.LayoutParams
             renderAttachments(message)
+            renderUsed(message)
             binding.retryAction.visibility = View.GONE // recycled rows
             binding.detailsAction.visibility = View.GONE
             // Answers read like a page: full width, no bubble. Bubbles are for people and errors.
@@ -315,6 +319,46 @@ class ChatAdapter(
         private fun onTap(listener: View.OnClickListener?) {
             itemView.setOnClickListener(listener)
             binding.messageText.setOnClickListener(listener)
+        }
+
+        private fun renderUsed(message: ChatMessage) {
+            val used = if (message.role == "assistant") PluginsUsed.of(ctx, message.tools) else emptyList()
+            binding.usedRow.visibility = if (used.isEmpty()) View.GONE else View.VISIBLE
+            binding.usedChips.removeAllViews()
+            if (used.isEmpty()) return
+            binding.usedDetails.text = used.joinToString("\n") { it.line }
+            fun show() {
+                binding.usedDetails.visibility = if (message.id in opened) View.VISIBLE else View.GONE
+            }
+            show()
+            val density = ctx.resources.displayMetrics.density
+            val background = com.google.android.material.color.MaterialColors.getColor(
+                itemView,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh,
+            )
+            used.forEach { plugin ->
+                val tint = ColorStateList.valueOf(color(if (plugin.failed) R.color.error else R.color.on_surface_variant))
+                binding.usedChips.addView(
+                    com.google.android.material.chip.Chip(ctx).apply {
+                        text = plugin.name
+                        contentDescription = plugin.line
+                        setTextColor(tint)
+                        setChipIconResource(plugin.icon)
+                        chipIconTint = tint
+                        chipIconSize = 16 * density
+                        iconStartPadding = 4 * density
+                        chipMinHeight = 30 * density
+                        shapeAppearanceModel = shapeAppearanceModel.withCornerSize(15 * density)
+                        setEnsureMinTouchTargetSize(true)
+                        chipStrokeWidth = 0f
+                        chipBackgroundColor = ColorStateList.valueOf(background)
+                        setOnClickListener {
+                            if (!opened.remove(message.id)) opened += message.id
+                            show()
+                        }
+                    },
+                )
+            }
         }
 
         private fun renderAttachments(message: ChatMessage) {

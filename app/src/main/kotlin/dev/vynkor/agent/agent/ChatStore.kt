@@ -368,6 +368,9 @@ object ChatStore {
                 .put("content", m.content)
                 .put("timestamp", m.timestamp)
             if (m.details.isNotEmpty()) msgJson.put("details", m.details)
+            if (m.tools.isNotEmpty()) {
+                msgJson.put("tools", JSONArray(m.tools.map { JSONObject().put("name", it.name).put("ok", it.ok) }))
+            }
             if (m.attachments.isNotEmpty()) {
                 val atts = JSONArray()
                 m.attachments.forEach { a ->
@@ -417,6 +420,10 @@ object ChatStore {
                         timestamp = m.optLong("timestamp", System.currentTimeMillis()),
                         attachments = attachments,
                         details = m.optString("details"),
+                        tools = m.optJSONArray("tools")?.let { all ->
+                            (0 until all.length()).mapNotNull { all.optJSONObject(it) }
+                                .map { UsedTool(it.optString("name"), it.optBoolean("ok", true)) }
+                        }.orEmpty(),
                     ),
                 )
             }

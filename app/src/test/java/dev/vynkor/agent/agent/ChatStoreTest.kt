@@ -35,9 +35,10 @@ class ChatStoreTest {
 
     @Test
     fun `save then load round-trips messages with stable ids`() {
+        val tools = listOf(UsedTool("note_create"), UsedTool("weather_now", ok = false))
         val chat = Chat(
             title = "t",
-            messages = listOf(msg("user", "hello"), msg("assistant", "hi")),
+            messages = listOf(msg("user", "hello"), msg("assistant", "hi").copy(tools = tools)),
         )
         ChatStore.save(context, "p1", chat)
         ChatStore.awaitPendingWrites()
@@ -46,6 +47,7 @@ class ChatStoreTest {
         val restored = ChatStore.load(context, "p1", chat.id)
         assertNotNull(restored)
         assertEquals(2, restored!!.messages.size)
+        assertEquals(tools, restored.messages[1].tools)
         assertEquals(chat.messages[0].id, restored.messages[0].id)
         assertEquals("hi", restored.messages[1].content)
     }
