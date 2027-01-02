@@ -89,7 +89,7 @@ jobs:
       - name: Install cargo-ndk + uniffi-bindgen
         run: |
           cargo install --locked cargo-ndk
-          cargo install --locked uniffi --version 0.32.0 --features cli --bin uniffi-bindgen
+          cargo install --locked uniffi --version 0.33.0 --features cli --bin uniffi-bindgen
 
       - uses: gradle/actions/setup-gradle@v6
 
