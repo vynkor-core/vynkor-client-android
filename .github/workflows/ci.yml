@@ -15,7 +15,7 @@ jobs:
     name: Rust core
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: vynkor-client-android
 
@@ -51,11 +51,11 @@ jobs:
     env:
       NDK_VERSION: 30.0.15729638
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: vynkor-client-android
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -91,7 +91,7 @@ jobs:
           cargo install --locked cargo-ndk
           cargo install --locked uniffi --version 0.32.0 --features cli --bin uniffi-bindgen
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Unit tests + debug APK
         working-directory: vynkor-client-android
@@ -124,7 +124,7 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
@@ -132,7 +132,7 @@ jobs:
             vynkor-client-android/app/build/reports/lint-results-debug.html
 
       - name: Upload debug APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-apks
           path: vynkor-client-android/app/build/outputs/apk/debug/*.apk
