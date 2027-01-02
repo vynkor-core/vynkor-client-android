@@ -856,7 +856,7 @@ class ChatActivity : AppCompatActivity() {
 
     private fun onReply(profileId: String, chatId: String, reply: Reply) {
         when (reply) {
-            is Reply.Text -> deliver(profileId, chatId, ChatMessage("assistant", reply.content), reveal = !reply.streamed)
+            is Reply.Text -> deliver(profileId, chatId, ChatMessage("assistant", reply.content, tools = reply.tools), reveal = !reply.streamed)
             is Reply.Error -> deliver(profileId, chatId, ChatMessage("error", reply.message, details = reply.details))
             is Reply.Confirm -> approvals.showPending()
         }

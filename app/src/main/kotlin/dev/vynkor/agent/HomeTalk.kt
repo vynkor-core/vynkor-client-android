@@ -184,7 +184,7 @@ internal class HomeTalk(
         when (reply) {
             is Reply.Text -> {
                 mark("whole answer")
-                keep(ChatMessage("assistant", reply.content))
+                keep(ChatMessage("assistant", reply.content, tools = reply.tools))
                 show(reply.content, error = false)
                 if (!spoken || !resumed()) speaker.stop()
                 else if (speaker.complete(reply.content)) change(Stage.SPEAKING)

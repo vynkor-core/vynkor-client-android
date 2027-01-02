@@ -66,6 +66,36 @@
             app:layout_constraintStart_toEndOf="@id/retryAction"
             app:layout_constraintTop_toBottomOf="@id/messageText" />
 
+        <!-- Assistant-only: the plugins the answer came from; a tap shows what each one did. -->
+        <LinearLayout
+            android:id="@+id/usedRow"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/messageText">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/usedChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="6dp"
+                app:chipSpacingVertical="0dp" />
+
+            <TextView
+                android:id="@+id/usedDetails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="4dp"
+                android:paddingTop="4dp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="@color/on_surface_variant"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <!-- Assistant-only actions under the text; shifted so the first icon lines up with it. -->
         <LinearLayout
             android:id="@+id/footerRow"
@@ -76,7 +106,7 @@
             android:translationX="-12dp"
             android:visibility="gone"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/messageText">
+            app:layout_constraintTop_toBottomOf="@id/usedRow">
 
             <ImageButton
                 android:id="@+id/copyAction"

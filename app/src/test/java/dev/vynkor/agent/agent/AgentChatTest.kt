@@ -37,6 +37,20 @@ class AgentChatTest {
     }
 
     @Test
+    fun `an answer names the tools the goal called`() {
+        val o = JSONObject(
+            """{"id":"7","status":"completed","final_answer":"done","steps":[
+                {"n":1,"kind":"halt_confirm","detail":{"tool":"note_create"}},
+                {"n":2,"kind":"tool_ok","detail":{"tool":"note_create","params":{"text":"secret"}}},
+                {"n":3,"kind":"tool_error","detail":{"tool":"weather_now"}},
+                {"n":4,"kind":"tool_error","detail":{"reason":"x"}},
+                {"n":5,"kind":"final","detail":{}}]}""",
+        )
+        val tools = listOf(UsedTool("note_create"), UsedTool("weather_now", ok = false))
+        assertEquals(GoalOutcome.Answer("done", tools), AiClient.parseGoal(o))
+    }
+
+    @Test
     fun `confirmation halt carries goal id and tool`() {
         val o = JSONObject("""{"id":"9","status":"needs_confirmation","pending_tool":"fs_write"}""")
         assertEquals(GoalOutcome.NeedsConfirmation("9", "fs_write"), AiClient.parseGoal(o))

@@ -35,6 +35,8 @@ internal object ApprovalText {
         "sys_lock" to R.string.tool_sys_lock,
         "home_set_confirmed" to R.string.tool_home_set,
         "browser_close_tab" to R.string.tool_browser_close_tab,
+        "plugin_settings_set" to R.string.tool_plugin_settings,
+        "automation_event_allow" to R.string.tool_event_allow,
     )
 
     /** In the order they are read: who, what, where, when. */
@@ -58,6 +60,9 @@ internal object ApprovalText {
         "text" to R.string.arg_text,
         "content" to R.string.arg_content,
         "description" to R.string.arg_description,
+        "plugin" to R.string.arg_plugin,
+        "changes" to R.string.arg_changes,
+        "event_type" to R.string.arg_event,
     )
 
     fun title(context: Context, tool: String): String =
@@ -81,7 +86,7 @@ internal object ApprovalText {
             val keys = fields.keys().asSequence().toList()
             val known = LABELS.keys.filter { it in keys }
             for (key in known + (keys - known.toSet())) {
-                val value = clean(show(fields.opt(key)))
+                val value = clean(changes(context, key, fields.opt(key)) ?: show(fields.opt(key)))
                 if (value.isBlank()) continue
                 val label = LABELS[key]?.let(context::getString) ?: clean(key)
                 val hidden = value.length - VALUE_MAX
@@ -90,6 +95,21 @@ internal object ApprovalText {
         }
         add(context.getString(R.string.agent_confirm_tool), clean(tool))
         return out
+    }
+
+    /** «setting: old → new» for a list of changes; null when it holds anything else, which is then shown as it is. */
+    private fun changes(context: Context, key: String, value: Any?): String? {
+        if (key != "changes" || value !is JSONArray || value.length() == 0) return null
+        return (0 until value.length()).map { i ->
+            val change = value.optJSONObject(i) ?: return null
+            if (change.keys().asSequence().toSet() != setOf("key", "from", "to")) return null
+            val (name, from, to) = listOf("key", "from", "to").map { part ->
+                val text = change.opt(part).takeIf { it is String || it is Number || it is Boolean || it == JSONObject.NULL } ?: return null
+                if (text == JSONObject.NULL || text == "") context.getString(R.string.arg_not_set) else text.toString()
+            }
+            if (listOf(name, from, to).any { '\n' in it || '→' in it }) return null
+            "$name: $from → $to"
+        }.joinToString("\n")
     }
 
     private fun show(value: Any?): String = when (value) {

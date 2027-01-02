@@ -13,7 +13,12 @@ data class ChatMessage(
     val attachments: List<Attachment> = emptyList(),
     /** Errors only: the raw text behind the readable [content]. */
     val details: String = "",
+    /** Answers only: the tools that were called for it, in order. */
+    val tools: List<UsedTool> = emptyList(),
 )
+
+/** One call of a tool; its arguments and its result are not kept. */
+data class UsedTool(val name: String, val ok: Boolean = true)
 
 // №36: fully immutable — updates go through copy(), so the store's cached
 // instances can never be mutated behind DiffUtil's back and concurrent UI

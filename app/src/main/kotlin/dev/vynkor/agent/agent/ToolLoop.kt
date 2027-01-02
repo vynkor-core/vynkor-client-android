@@ -23,6 +23,11 @@ internal class ToolLoop(
     var started = false
         private set
 
+    private val called = mutableListOf<UsedTool>()
+
+    /** What was run so far, in order. */
+    val tools: List<UsedTool> get() = called.toList()
+
     @Volatile
     private var stopped = false
 
@@ -65,7 +70,7 @@ internal class ToolLoop(
                 val result = when {
                     stopped -> "error: the user stopped the answer"
                     round >= MAX_ROUNDS -> "error: too many calls in a row; answer the user now, without tools"
-                    else -> run(call)
+                    else -> run(call).also { called += UsedTool(call.name, ok = !it.startsWith("error: ")) }
                 }
                 all += JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", result)
             }

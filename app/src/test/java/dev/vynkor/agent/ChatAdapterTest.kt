@@ -3,6 +3,7 @@ package dev.vynkor.agent
 import android.app.Activity
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.text.Spanned
 import android.text.TextPaint
@@ -12,6 +13,7 @@ import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
 import dev.vynkor.agent.agent.ChatMessage
+import dev.vynkor.agent.agent.UsedTool
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,6 +78,30 @@ class ChatAdapterTest {
         assertEquals(View.GONE, live.findViewById<View>(R.id.footerRow).visibility)
         val done = bindRow(adapter, ChatMessage("assistant", "Here is a poem"))
         assertEquals(View.VISIBLE, done.findViewById<View>(R.id.footerRow).visibility)
+    }
+
+    @Test
+    @Config(qualifiers = "ru")
+    fun `an answer shows the plugins it came from and, on a tap, what they did`() {
+        val tools = listOf(
+            UsedTool("weather_now"), UsedTool("tg_send_message", ok = false), UsedTool("weather_forecast"),
+            UsedTool("my-phone.battery"), UsedTool("odd_thing"),
+        )
+        val row = bindRow(adapter(), ChatMessage("assistant", "Done", tools = tools))
+        assertEquals(View.VISIBLE, row.findViewById<View>(R.id.usedRow).visibility)
+        val chips = row.findViewById<ViewGroup>(R.id.usedChips)
+        assertEquals(listOf("Погода", "Telegram", "my-phone", "odd"), (0 until chips.childCount).map { (chips.getChildAt(it) as TextView).text.toString() })
+        val details = row.findViewById<TextView>(R.id.usedDetails)
+        assertEquals(View.GONE, details.visibility)
+        chips.getChildAt(1).performClick()
+        assertEquals(View.VISIBLE, details.visibility)
+        val lines = details.text.lines()
+        assertEquals("Погода: Смотреть погоду, Смотреть прогноз", lines[0])
+        assertEquals("Telegram: Отправить сообщение. Не получилось", lines[1])
+        chips.getChildAt(0).performClick()
+        assertEquals(View.GONE, details.visibility)
+        val plain = bindRow(adapter(), ChatMessage("assistant", "Hello"))
+        assertEquals(View.GONE, plain.findViewById<View>(R.id.usedRow).visibility)
     }
 
     // Poems lost their line breaks: CommonMark joins single-newline lines.

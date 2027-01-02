@@ -56,7 +56,7 @@ internal class ChatCompletion(
         val reply = loop.answer(messages) { all, onDelta, onCancelable ->
             CloudChat.ask(context, all, phone.forCloud(), onDelta, onCancelable)
         }
-        return Reply.Text(whole(reply), streamed = true)
+        return Reply.Text(whole(reply), streamed = true, tools = loop.tools)
     }
 
     /** Says so when the model ran into its length limit, or the end looks like a mistake. */
@@ -94,7 +94,7 @@ internal class ChatCompletion(
             if (loop.started || e.message?.contains("tool", ignoreCase = true) != true) throw e
             askModel(agent, active, target, loop, null)
         }
-        return Reply.Text(content, streamed = true)
+        return Reply.Text(content, streamed = true, tools = loop.tools)
     }
 
     private fun askModel(agent: Agent, active: HostProfile, target: Chat, loop: ToolLoop, phone: PhoneTools?): String {
@@ -130,7 +130,7 @@ internal class ChatCompletion(
     private fun goalReply(agent: Agent, outcome: GoalOutcome): Reply = when (outcome) {
         is GoalOutcome.Answer ->
             if (outcome.text.isBlank()) Reply.Error(context.getString(R.string.agent_goal_empty))
-            else Reply.Text(outcome.text)
+            else Reply.Text(outcome.text, tools = outcome.tools)
         is GoalOutcome.NeedsConfirmation -> Reply.Confirm(
             outcome.goalId, outcome.tool, outcome.approvalStep,
             AiClient.pendingParams(agent, outcome.goalId, outcome.tool),
@@ -141,7 +141,7 @@ internal class ChatCompletion(
             if (outcome.status == "max_steps_reached" && outcome.detail.isBlank()) {
                 Reply.Error(context.getString(R.string.agent_goal_max_steps))
             } else if (outcome.status == "max_steps_reached") {
-                Reply.Text(outcome.detail)
+                Reply.Text(outcome.detail, tools = outcome.tools)
             } else {
                 failure(outcome.detail.ifBlank { outcome.status })
             }

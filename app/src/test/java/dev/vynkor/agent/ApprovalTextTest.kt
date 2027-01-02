@@ -29,6 +29,15 @@ class ApprovalTextTest {
     }
 
     @Test
+    fun `changes of settings read as old and new, anything odd is shown whole`() {
+        val text = body("""{"changes":[{"key":"cache_secs","from":60,"to":600},{"key":"lat","from":null,"to":"41.31"}],"plugin":"weather"}""")
+        assertTrue(text, text.contains("cache_secs: 60 → 600\nlat: не задано → 41.31"))
+        assertEquals("Изменить настройки плагина?", ApprovalText.title(context, "plugin_settings_set"))
+        val odd = body("""{"changes":[{"key":"a","from":1,"to":2,"extra":"look"}]}""")
+        assertTrue(odd, odd.contains("look"))
+    }
+
+    @Test
     fun `unknown details are said to be unknown`() {
         assertTrue(body(null).contains("неизвестны"))
         assertTrue(ApprovalText.title(context, "my_tool").contains("my_tool"))
